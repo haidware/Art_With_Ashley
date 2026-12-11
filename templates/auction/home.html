@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="home-hero">
+  <div class="hero-copy">
+    <p class="eyebrow">THE GLOBAL DIGITAL ART AUCTION HOUSE</p>
+    <h1>Art With Ashley</h1>
+    <p class="hero-subtitle">Discover Art. Own History. Bid Without Borders.</p>
+    <p class="hero-description">Exceptional art. Prestigious auctions.<br>A global marketplace for collectors and investors.</p>
+    <div class="hero-actions"><a class="gold-button" href="{% url 'explore' %}">Explore Art <span>→</span></a><a class="video-button" href="{% url 'about' %}"><span class="play-icon">▶</span> Watch Our Story</a></div>
+  </div>
+  <aside class="live-card">
+    <div class="live-heading"><span><i class="live-dot"></i> LIVE AUCTION</span><b>On Air</b></div>
+    <div class="live-item">
+      <img src="/static/images/live-portrait.jpg" alt="African Heritage Portrait from the live auction">
+      <div><h2>African Heritage Portrait</h2><p>Current Bid</p><strong>$48,500</strong><small>Next Minimum Bid: $50,000</small></div>
+    </div>
+    <div class="countdown" aria-label="Auction countdown"><span><b>00</b><small>Hrs</small></span><i>:</i><span><b>12</b><small>Min</small></span><i>:</i><span><b>34</b><small>Sec</small></span></div>
+    <a href="{% url 'auctions' %}" class="gold-button bid-button">Place Your Bid <span>→</span></a>
+    <p class="bidders">♟ 142 Bidders Online</p>
+  </aside>
+</section>
+
+<nav class="category-strip" aria-label="Explore AWA">
+  <a href="{% url 'auctions' %}"><span class="category-icon">⚒</span><b>Live Auctions</b><small>Bid in Real Time</small></a>
+  <a href="{% url 'calendar' %}"><span class="category-icon">▦</span><b>Auction Calendar</b><small>View Upcoming Sales</small></a>
+  <a href="{% url 'private_sales' %}"><span class="category-icon">◆</span><b>Private Sales</b><small>Buy Exclusively</small></a>
+  <a href="{% url 'marketplace' %}"><span class="category-icon">▣</span><b>Art Marketplace</b><small>Discover &amp; Shop</small></a>
+  <a href="{% url 'sell' %}"><span class="category-icon">♧</span><b>Sell With AWA</b><small>Reach Global Buyers</small></a>
+  <a href="{% url 'collections' %}"><span class="category-icon">★</span><b>AWA Collections</b><small>Curated Masterpieces</small></a>
+</nav>
+
+<section class="upcoming-section">
+  <div class="section-heading">
+    <div><h2>Upcoming Auctions</h2><p>Don't miss our extraordinary collections</p></div>
+    <a class="dark-button" href="{% url 'auctions' %}">View All Auctions <span>→</span></a>
+  </div>
+  <div class="auction-grid">
+    {% for artwork in artworks %}
+    <article class="auction-card">
+      <a href="{% url 'auctions' %}" class="auction-image"><img src="{{ artwork.image }}" alt="{{ artwork.title }}" loading="lazy"><span class="image-badge">{{ artwork.category }}</span></a>
+      <div class="auction-info"><p class="auction-date">{{ artwork.date }}<small>{{ artwork.time }}</small></p><h3>{{ artwork.title }}</h3><p class="estimate-label">Estimate:</p><p class="estimate">{{ artwork.estimate }}</p><a class="gold-button details-button" href="{% url 'auctions' %}">View Details <span>→</span></a></div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="service-cards" aria-label="Discover more from AWA">
+  <a href="{% url 'auctions' %}" class="service-card service-live"><span class="service-copy"><b>Live Auctions</b><small>Experience the thrill of live bidding<br>from anywhere in the world.</small><span class="gold-button">Join Auction <span>→</span></span></span></a>
+  <a href="{% url 'private_sales' %}" class="service-card service-private"><span class="service-copy"><b>Private Sales</b><small>Acquire exceptional works<br>with discretion and ease.</small><span class="gold-button">Browse Collection <span>→</span></span></span></a>
+  <a href="{% url 'sell' %}" class="service-card service-sell"><span class="service-copy"><b>Sell With AWA</b><small>Showcase your art to a global<br>audience of collectors.</small><span class="gold-button">Get Started <span>→</span></span></span></a>
+</section>
+{% endblock %}

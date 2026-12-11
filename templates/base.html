@@ -1,0 +1,72 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090806">
+  <meta name="description" content="Discover exceptional art, live auctions and curated collections at Art With Ashley.">
+  <title>{% block title %}Art With Ashley — Discover Art. Own History.{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="{% url 'home' %}" aria-label="Art With Ashley home">
+      <span class="brand-mark">AWA</span>
+      <span class="brand-name">ART WITH ASHLEY</span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a class="nav-link{% if request.resolver_match.url_name == 'home' %} is-active{% endif %}" href="{% url 'home' %}">Home</a>
+      <a class="nav-link{% if page.active == 'Auctions' %} is-active{% endif %}" href="{% url 'auctions' %}">Auctions <span class="nav-caret">⌄</span></a>
+      <a class="nav-link{% if page.active == 'Explore Art' %} is-active{% endif %}" href="{% url 'explore' %}">Explore Art <span class="nav-caret">⌄</span></a>
+      <a class="nav-link{% if page.active == 'Marketplace' %} is-active{% endif %}" href="{% url 'marketplace' %}">Marketplace <span class="nav-caret">⌄</span></a>
+      <a class="nav-link{% if page.active == 'Sell With AWA' %} is-active{% endif %}" href="{% url 'sell' %}">Sell With AWA <span class="nav-caret">⌄</span></a>
+      <a class="nav-link{% if page.active == 'About AWA' %} is-active{% endif %}" href="{% url 'about' %}">About AWA <span class="nav-caret">⌄</span></a>
+    </nav>
+    <div class="header-actions">
+      <a class="icon-link" href="{% url 'explore' %}" aria-label="Search art"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg></a>
+      <a class="icon-link account-link" href="{% url 'about' %}" aria-label="Your account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"></circle><path d="M4.5 21c.5-4 3.2-6 7.5-6s7 2 7.5 6"></path></svg></a>
+      <a class="outline-button sign-in" href="{% url 'about' %}">Sign In / Register</a>
+    </div>
+  </header>
+
+  <main>{% block content %}{% endblock %}</main>
+
+  <footer class="site-footer">
+    <div class="footer-main">
+      <a class="footer-brand" href="{% url 'home' %}">
+        <span class="brand-mark">AWA</span>
+        <span class="brand-name">ART WITH ASHLEY</span>
+        <span class="footer-tagline">Art. Culture. Legacy.</span>
+      </a>
+      <div class="footer-column">
+        <h2>Quick Links</h2>
+        <a href="{% url 'home' %}">Home</a><a href="{% url 'auctions' %}">Auctions</a>
+        <a href="{% url 'explore' %}">Explore Art</a><a href="{% url 'marketplace' %}">Marketplace</a>
+        <a href="{% url 'sell' %}">Sell With AWA</a><a href="{% url 'about' %}">About AWA</a>
+      </div>
+      <div class="footer-column">
+        <h2>Support</h2>
+        <a href="{% url 'about' %}">FAQs</a><a href="{% url 'about' %}">Terms &amp; Conditions</a>
+        <a href="{% url 'about' %}">Privacy Policy</a><a href="{% url 'about' %}">Contact Us</a>
+      </div>
+      <div class="footer-newsletter">
+        <h2>Newsletter</h2>
+        <p>Get auction updates and exclusive art news.</p>
+        <form action="{% url 'explore' %}" method="get" class="newsletter-form">
+          <label class="sr-only" for="newsletter-email">Your email address</label>
+          <input id="newsletter-email" type="email" placeholder="Enter your email address" required>
+          <button type="submit">Subscribe</button>
+        </form>
+        <div class="social-links" aria-label="Social links"><a href="https://instagram.com" aria-label="Instagram">◎</a><a href="https://youtube.com" aria-label="YouTube">▶</a><a href="https://linkedin.com" aria-label="LinkedIn">in</a><a href="https://x.com" aria-label="X">𝕏</a></div>
+      </div>
+      <div class="footer-global">
+        <span class="globe-icon" aria-hidden="true">◎</span>
+        <p>Global Access.<br>Bid from Anywhere.</p>
+        <a class="gold-button footer-cta" href="{% url 'auctions' %}">Join AWA Today <span>→</span></a>
+      </div>
+    </div>
+    <div class="footer-bottom"><span>© 2026 Art With Ashley (AWA). All rights reserved.</span><span>Powered by <b>AWA</b></span></div>
+  </footer>
+</body>
+</html>

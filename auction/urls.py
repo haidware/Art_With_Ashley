@@ -1,0 +1,16 @@
+from django.urls import path
+
+from . import views
+
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("auctions/", views.auctions, name="auctions"),
+    path("explore/", views.explore, name="explore"),
+    path("marketplace/", views.marketplace, name="marketplace"),
+    path("sell/", views.sell, name="sell"),
+    path("about/", views.about, name="about"),
+    path("collections/", views.collections, name="collections"),
+    path("calendar/", views.calendar, name="calendar"),
+    path("private-sales/", views.private_sales, name="private_sales"),
+]
