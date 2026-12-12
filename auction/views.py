@@ -2,6 +2,7 @@ import re
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.db.models import Count, Max
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
@@ -197,14 +198,26 @@ def live_auction(request):
     event = get_demo_event()
     if event is None:
         return render(request, "auction/no_live_auction.html", status=404)
+    state = event_state(event)
+    participants = event.participants.annotate(
+        bid_count=Count("bids"),
+        highest_bid=Max("bids__amount"),
+    )
     return render(
         request,
         "auction/live_auction.html",
         {
             "event": event,
-            "state": event_state(event),
+            "state": state,
+            "winner": (
+                event.current_bidder
+                if state == "ended" and event.current_bidder
+                else None
+            ),
             "current_bid_display": format_money(event.current_bid),
             "next_minimum_bid_display": format_money(event.next_minimum_bid),
+            "opening_bid_display": format_money(event.opening_bid),
+            "participants": participants,
             "bids": event.bids.all()[:10],
         },
     )
@@ -216,6 +229,11 @@ def auction_status(request):
     if event is None:
         return JsonResponse({"error": "No demo auction is available."}, status=404)
 
+    state = event_state(event)
+    participants = event.participants.annotate(
+        bid_count=Count("bids"),
+        highest_bid=Max("bids__amount"),
+    )
     recent_bids = [
         {
             "bidder_name": bid.bidder_name,
@@ -233,7 +251,30 @@ def auction_status(request):
             "current_bid": format_money(event.current_bid),
             "next_minimum_bid": format_money(event.next_minimum_bid),
             "current_bidder": event.current_bidder,
+            "winner": (
+                event.current_bidder
+                if state == "ended" and event.current_bidder
+                else None
+            ),
             "bid_count": event.bids.count(),
+            "participant_count": participants.count(),
+            "participants": [
+                {
+                    "slot_number": participant.slot_number,
+                    "display_name": participant.display_name,
+                    "bid_count": participant.bid_count,
+                    "highest_bid": (
+                        format_money(participant.highest_bid)
+                        if participant.highest_bid is not None
+                        else None
+                    ),
+                    "is_leading": (
+                        bool(event.current_bidder)
+                        and participant.display_name == event.current_bidder
+                    ),
+                }
+                for participant in participants
+            ],
             "ends_at": event.ends_at.isoformat(),
             "recent_bids": recent_bids,
         }
@@ -296,8 +337,19 @@ def place_bid(request):
                 status=400,
             )
 
+        bidder = event.participants.filter(display_name=bidder_name).first()
+        if bidder is None:
+            latest_slot = event.participants.aggregate(
+                latest_slot=Max("slot_number")
+            )["latest_slot"]
+            bidder = event.participants.create(
+                display_name=bidder_name,
+                slot_number=(latest_slot or 0) + 1,
+            )
+
         AuctionBid.objects.create(
             event=event,
+            bidder=bidder,
             bidder_name=bidder_name,
             amount=amount,
         )

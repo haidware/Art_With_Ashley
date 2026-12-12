@@ -13,7 +13,7 @@ Open `http://127.0.0.1:8000/`. The navigation includes the home page, auctions, 
 
 ## Live auction demo
 
-Open `/live-auction/` to join the seeded African Heritage Portrait demo auction. It starts at $48,500, requires a $1,500 minimum increment, and refreshes bids and auction status every two seconds. Enter a display name to place a demo bid; no payment is collected and identities are not verified. The demo event and opening bid are created by the auction data migration.
+Open `/live-auction/` to join the seeded African Heritage Portrait demo auction. It starts at $48,500, requires a $1,500 minimum increment, and refreshes the ordered bidder grid and auction status every two seconds. The highest bidder's slot is highlighted; when the countdown ends, bidding closes and the winner is announced in their slot. Enter a display name to place a demo bid; no payment is collected and identities are not verified. An artwork video can be configured through the event's optional direct video URL; until one is supplied, the page shows a video placeholder. The demo event and opening bid are created by the auction data migration.
 
 ## Railway deployment
 

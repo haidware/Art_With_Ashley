@@ -4,40 +4,97 @@
 {% block content %}
 <section class="live-auction-page" data-live-auction data-status-url="{% url 'auction_status' %}" data-bid-url="{% url 'place_bid' %}">
   <div class="live-auction-heading">
-    <p class="eyebrow"><i class="live-dot"></i> LIVE NOW · DEMO AUCTION</p>
-    <h1>{{ event.title }}</h1>
-    <p>Practice the excitement of live bidding. This demo uses no real money and does not verify identities.</p>
+    <div>
+      <p class="eyebrow"><i class="live-dot"></i> LIVE NOW · DEMO AUCTION</p>
+      <h1>{{ event.title }}</h1>
+      <p>Practice live bidding with other visitors. This demo uses no real money and does not verify identities.</p>
+    </div>
+    <div class="auction-clock">
+      <span data-auction-state>{{ state|title }}</span>
+      <span class="countdown" data-countdown="{{ event.ends_at|date:'c' }}" aria-label="Time remaining">
+        <span><b data-hours>00</b><small>Hrs</small></span><i>:</i>
+        <span><b data-minutes>00</b><small>Min</small></span><i>:</i>
+        <span><b data-seconds>00</b><small>Sec</small></span>
+      </span>
+    </div>
   </div>
-  <div class="live-auction-grid">
-    <article class="live-artwork">
-      <img src="{% static 'images/live-portrait.jpg' %}" alt="African Heritage Portrait">
-      <div><span>FEATURED ARTWORK</span><h2>African Heritage Portrait</h2><p>A striking portrait from the Art With Ashley collection.</p></div>
-    </article>
-    <section class="bid-panel" aria-label="Live bidding">
-      <div class="auction-state"><span data-auction-state>{{ state|title }}</span><span class="countdown" data-countdown="{{ event.ends_at|date:'c' }}"><span><b data-hours>00</b><small>Hrs</small></span><i>:</i><span><b data-minutes>00</b><small>Min</small></span><i>:</i><span><b data-seconds>00</b><small>Sec</small></span></span></div>
-      <p class="bid-label">Current bid</p>
-      <p class="current-bid" data-current-bid>{{ current_bid_display }}</p>
-      <p class="bidder-line">Leading bidder: <strong data-current-bidder>{{ event.current_bidder }}</strong></p>
-      <p class="next-bid-line">Next minimum bid <strong data-next-minimum>{{ next_minimum_bid_display }}</strong></p>
+
+  <div class="live-auction-layout">
+    <section class="bidder-board" aria-labelledby="bidder-board-title">
+      <div class="board-heading">
+        <div><p class="eyebrow">LIVE BIDDER BOARD</p><h2 id="bidder-board-title">Bidder slots</h2></div>
+        <p><span data-participant-count>{{ participants|length }}</span> bidders</p>
+      </div>
+      <p class="board-instructions">Slots stay in joining order. The highest bidder is highlighted in green.</p>
+      <div class="bidder-grid" data-bidder-grid>
+        {% for participant in participants %}
+        <article class="bidder-slot{% if participant.display_name == event.current_bidder %} is-leading{% endif %}{% if state == 'ended' and participant.display_name == winner %} is-winner{% endif %}">
+          <div class="bidder-slot-top">
+            <span class="slot-number">#{{ participant.slot_number|stringformat:"02d" }}</span>
+            <span class="slot-status">{% if state == 'ended' and participant.display_name == winner %}WINNER{% elif participant.display_name == event.current_bidder %}HIGHEST BID{% else %}BIDDER{% endif %}</span>
+          </div>
+          <h3>{{ participant.display_name }}</h3>
+          <p>Highest bid <strong>${{ participant.highest_bid|floatformat:2 }}</strong></p>
+          <small>{{ participant.bid_count }} bid{{ participant.bid_count|pluralize }}</small>
+          {% if state == 'ended' and participant.display_name == winner %}<p class="winner-congratulations">Congratulations! You won this lot.</p>{% endif %}
+        </article>
+        {% empty %}
+        <p class="empty-bidder-grid" data-empty-bidders>No bidders yet. Place the first bid to claim slot #1.</p>
+        {% endfor %}
+      </div>
+      <p class="winner-announcement" data-winner-announcement {% if state != 'ended' or not winner %}hidden{% endif %}>Congratulations, <strong data-winner-name>{{ winner }}</strong>! You won this lot.</p>
+      <p class="no-winner-announcement" data-no-winner-announcement {% if state != 'ended' or winner %}hidden{% endif %}>This auction ended without any bids.</p>
+    </section>
+
+    <aside class="auction-item-panel" aria-labelledby="auction-item-title">
+      <div class="item-panel-heading"><p class="eyebrow">LOT 01 · FEATURED ARTWORK</p><h2 id="auction-item-title">{{ event.title }}</h2></div>
+      <div class="artwork-media">
+        <figure>
+          <img src="{% static 'images/live-portrait.jpg' %}" alt="{{ event.title }}">
+          <figcaption>Artwork image</figcaption>
+        </figure>
+        {% if event.video_url %}
+        <figure>
+          <video src="{{ event.video_url }}" controls playsinline preload="metadata" poster="{% static 'images/live-portrait.jpg' %}">
+            Your browser does not support video playback.
+          </video>
+          <figcaption>Artwork video</figcaption>
+        </figure>
+        {% else %}
+        <div class="video-placeholder" role="note">
+          <span class="video-play-icon" aria-hidden="true">▶</span>
+          <strong>Artwork video</strong>
+          <p>No video has been added for this lot yet.</p>
+        </div>
+        {% endif %}
+      </div>
+      <p class="artwork-description">{{ event.description|default:"A striking portrait from the Art With Ashley collection." }}</p>
+      <dl class="bid-amounts">
+        <div><dt>Opening bid</dt><dd>{{ opening_bid_display }}</dd></div>
+        <div><dt>Current bid</dt><dd data-current-bid>{{ current_bid_display }}</dd></div>
+        <div><dt>Next minimum</dt><dd data-next-minimum>{{ next_minimum_bid_display }}</dd></div>
+      </dl>
+      <p class="current-leader">Current leader: <strong data-current-bidder>{{ event.current_bidder|default:"No bids yet" }}</strong></p>
       <form class="bid-form" data-bid-form method="post" action="{% url 'place_bid' %}">
         {% csrf_token %}
         <label for="bidder-name">Your display name</label>
-        <input id="bidder-name" name="bidder_name" maxlength="60" autocomplete="nickname" required placeholder="e.g. Art Lover">
+        <input id="bidder-name" name="bidder_name" maxlength="60" autocomplete="nickname" required placeholder="e.g. Art Lover" {% if state != 'live' %}disabled{% endif %}>
         <label for="bid-amount">Your bid (USD)</label>
-        <input id="bid-amount" name="amount" type="number" min="{{ event.next_minimum_bid|floatformat:2 }}" step="0.01" value="{{ event.next_minimum_bid|floatformat:2 }}" required>
+        <input id="bid-amount" name="amount" type="number" min="{{ event.next_minimum_bid|floatformat:2 }}" step="0.01" value="{{ event.next_minimum_bid|floatformat:2 }}" required {% if state != 'live' %}disabled{% endif %}>
         <p class="bid-message" data-bid-message role="status" aria-live="polite"></p>
-        <button class="gold-button" type="submit">Place Demo Bid <span>→</span></button>
+        <button class="gold-button" type="submit" {% if state != 'live' %}disabled{% endif %}>Place Demo Bid <span>→</span></button>
       </form>
       <p class="demo-disclaimer">Demo only. No payment is collected, and bids are not binding.</p>
-    </section>
+    </aside>
   </div>
+
   <section class="recent-bids">
-    <div><h2>Recent bids</h2><p><span data-bid-count>{{ event.bids.count }}</span> demo bids received</p></div>
+    <div><h2>Bid history</h2><p><span data-bid-count>{{ event.bids.count }}</span> bids received</p></div>
     <ol data-bid-list>
       {% for bid in bids %}
       <li><span><strong>{{ bid.bidder_name }}</strong><small>{{ bid.created_at|date:"M j, g:i:s A" }}</small></span><b>${{ bid.amount|floatformat:2 }}</b></li>
       {% empty %}
-      <li class="no-bids">Opening bid placed. Be the first to raise it.</li>
+      <li class="no-bids">Opening bid: {{ opening_bid_display }}. Be the first to bid.</li>
       {% endfor %}
     </ol>
   </section>

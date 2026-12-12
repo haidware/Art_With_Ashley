@@ -26,7 +26,7 @@
     if (bids.length === 0) {
       const item = document.createElement("li");
       item.className = "no-bids";
-      item.textContent = "Opening bid placed. Be the first to raise it.";
+      item.textContent = "Opening bid. Be the first to bid.";
       list.append(item);
       return;
     }
@@ -45,6 +45,59 @@
     });
   };
 
+  const updateBidderGrid = (grid, participants, state, winner) => {
+    if (!grid) return;
+    grid.replaceChildren();
+    if (participants.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "empty-bidder-grid";
+      empty.textContent =
+        state === "ended"
+          ? "No bids were placed in this auction."
+          : "No bidders yet. Place the first bid to claim slot #1.";
+      grid.append(empty);
+    } else {
+      participants.forEach((participant) => {
+        const isWinner = state === "ended" && winner === participant.display_name;
+        const isLeading = state === "live" && participant.is_leading;
+        const slot = document.createElement("article");
+        const top = document.createElement("div");
+        const number = document.createElement("span");
+        const status = document.createElement("span");
+        const name = document.createElement("h3");
+        const highBid = document.createElement("p");
+        const bidCount = document.createElement("small");
+        slot.className = `bidder-slot${isLeading ? " is-leading" : ""}${isWinner ? " is-winner" : ""}`;
+        top.className = "bidder-slot-top";
+        number.className = "slot-number";
+        number.textContent = `#${String(participant.slot_number).padStart(2, "0")}`;
+        status.className = "slot-status";
+        status.textContent = isWinner ? "WINNER" : isLeading ? "HIGHEST BID" : "BIDDER";
+        name.textContent = participant.display_name;
+        highBid.textContent = `Highest bid ${participant.highest_bid}`;
+        bidCount.textContent = `${participant.bid_count} bid${participant.bid_count === 1 ? "" : "s"}`;
+        top.append(number, status);
+        slot.append(top, name, highBid, bidCount);
+        if (isWinner) {
+          const congratulations = document.createElement("p");
+          congratulations.className = "winner-congratulations";
+          congratulations.textContent = "Congratulations! You won this lot.";
+          slot.append(congratulations);
+        }
+        grid.append(slot);
+      });
+    }
+
+    const count = document.querySelector("[data-participant-count]");
+    if (count) count.textContent = participants.length;
+    const winnerMessage = document.querySelector("[data-winner-announcement]");
+    const noWinnerMessage = document.querySelector("[data-no-winner-announcement]");
+    if (winnerMessage) winnerMessage.hidden = state !== "ended" || !winner;
+    if (noWinnerMessage) noWinnerMessage.hidden = state !== "ended" || Boolean(winner);
+    const winnerName = document.querySelector("[data-winner-name]");
+    if (winnerName) winnerName.textContent = winner || "";
+  };
+
   const refreshAuction = async (root) => {
     const response = await fetch(root.dataset.statusUrl, {
       headers: { Accept: "application/json" },
@@ -60,22 +113,31 @@
       element.textContent = status.next_minimum_bid;
     });
     document.querySelectorAll("[data-current-bidder]").forEach((element) => {
-      element.textContent = status.current_bidder;
+      element.textContent = status.current_bidder || "No bids yet";
     });
     document.querySelectorAll("[data-auction-state]").forEach((element) => {
       element.textContent = status.state.charAt(0).toUpperCase() + status.state.slice(1);
     });
 
+    updateBidderGrid(
+      document.querySelector("[data-bidder-grid]"),
+      status.participants,
+      status.state,
+      status.winner,
+    );
     const bidCount = document.querySelector("[data-bid-count]");
     if (bidCount) bidCount.textContent = status.bid_count;
     updateBidList(document.querySelector("[data-bid-list]"), status.recent_bids);
 
     const form = document.querySelector("[data-bid-form]");
     if (form) {
+      const isLive = status.state === "live";
       const amount = form.elements.amount;
       amount.min = Number(status.next_minimum_bid.replace(/[$,]/g, "")).toFixed(2);
       if (!amount.matches(":focus")) amount.value = amount.min;
-      form.querySelector("button").disabled = status.state !== "live";
+      form.querySelectorAll("input, button").forEach((control) => {
+        control.disabled = !isLive;
+      });
     }
   };
 
@@ -121,7 +183,9 @@
       } catch (error) {
         message.textContent = error.message;
       } finally {
-        button.disabled = false;
+        if (!button.closest("[data-bid-form]").elements.amount.disabled) {
+          button.disabled = false;
+        }
       }
     });
   });

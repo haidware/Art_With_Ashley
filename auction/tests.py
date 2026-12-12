@@ -19,26 +19,47 @@ class LiveAuctionTests(TestCase):
             opening_bid=Decimal("48500.00"),
             current_bid=Decimal("48500.00"),
             minimum_increment=Decimal("1500.00"),
-            current_bidder="Opening bid",
+            current_bidder="",
             starts_at=now - timedelta(minutes=5),
             ends_at=now + timedelta(hours=1),
         )
 
     def test_accepts_minimum_bid_and_updates_status(self):
-        response = self.client.post(
+        first_bid = self.client.post(
             reverse("place_bid"),
-            {"bidder_name": "Collector", "amount": "50000.00"},
+            {"bidder_name": "First Collector", "amount": "50000.00"},
+        )
+        second_bid = self.client.post(
+            reverse("place_bid"),
+            {"bidder_name": "Second Collector", "amount": "51500.00"},
+        )
+        leading_bid = self.client.post(
+            reverse("place_bid"),
+            {"bidder_name": "First Collector", "amount": "53000.00"},
         )
 
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json()["next_minimum_bid"], "$51,500")
+        self.assertEqual(first_bid.status_code, 201)
+        self.assertEqual(second_bid.status_code, 201)
+        self.assertEqual(leading_bid.status_code, 201)
+        self.assertEqual(leading_bid.json()["next_minimum_bid"], "$54,500")
         self.event.refresh_from_db()
-        self.assertEqual(self.event.current_bid, Decimal("50000.00"))
-        self.assertEqual(self.event.current_bidder, "Collector")
-        self.assertEqual(AuctionBid.objects.filter(event=self.event).count(), 1)
+        self.assertEqual(self.event.current_bid, Decimal("53000.00"))
+        self.assertEqual(self.event.current_bidder, "First Collector")
+        self.assertEqual(AuctionBid.objects.filter(event=self.event).count(), 3)
+        slots = list(
+            self.event.participants.order_by("slot_number").values_list(
+                "display_name", "slot_number"
+            )
+        )
+        self.assertEqual(slots, [("First Collector", 1), ("Second Collector", 2)])
         status_response = self.client.get(reverse("auction_status"))
-        self.assertEqual(status_response.json()["bid_count"], 1)
-        self.assertEqual(status_response.json()["current_bid"], "$50,000")
+        status = status_response.json()
+        self.assertEqual(status["bid_count"], 3)
+        self.assertEqual(status["participant_count"], 2)
+        self.assertEqual(status["current_bid"], "$53,000")
+        self.assertEqual(status["participants"][0]["highest_bid"], "$53,000")
+        self.assertTrue(status["participants"][0]["is_leading"])
+        self.assertFalse(status["participants"][1]["is_leading"])
 
     def test_rejects_bid_below_next_minimum(self):
         response = self.client.post(
@@ -82,6 +103,41 @@ class LiveAuctionTests(TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()["state"], "ended")
         self.assertEqual(AuctionBid.objects.count(), 0)
+
+    def test_ended_auction_announces_winner_in_their_slot(self):
+        bid_response = self.client.post(
+            reverse("place_bid"),
+            {"bidder_name": "Winner", "amount": "50000"},
+        )
+        self.assertEqual(bid_response.status_code, 201)
+        self.event.ends_at = timezone.now() - timedelta(seconds=1)
+        self.event.save(update_fields=["ends_at"])
+
+        page = self.client.get(reverse("live_auction"))
+        status = self.client.get(reverse("auction_status")).json()
+
+        self.assertContains(page, "Congratulations! You won this lot.")
+        self.assertEqual(status["winner"], "Winner")
+        self.assertEqual(status["state"], "ended")
+
+    def test_artwork_video_is_rendered_when_configured(self):
+        self.event.video_url = "https://media.example.com/artwork-tour.mp4"
+        self.event.save(update_fields=["video_url"])
+
+        response = self.client.get(reverse("live_auction"))
+
+        self.assertContains(response, "<video", html=False)
+        self.assertContains(response, self.event.video_url)
+
+    def test_ended_auction_with_no_bids_has_no_winner(self):
+        self.event.ends_at = timezone.now() - timedelta(seconds=1)
+        self.event.save(update_fields=["ends_at"])
+
+        page = self.client.get(reverse("live_auction"))
+        status = self.client.get(reverse("auction_status")).json()
+
+        self.assertContains(page, "This auction ended without any bids.")
+        self.assertIsNone(status["winner"])
 
     def test_live_page_and_homepage_link_to_event(self):
         live_response = self.client.get(reverse("live_auction"))
