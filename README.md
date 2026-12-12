@@ -25,4 +25,4 @@ Media is configured by URL for now. File uploads require persistent media storag
 
 ## Railway deployment
 
-Railway uses the start command in `railway.toml`. Set `DJANGO_SECRET_KEY` in the Railway service variables before deploying; production startup fails explicitly if it is missing. The service uses SQLite for Django migrations and WhiteNoise to serve collected static files.
+Railpack uses `railpack.json` to run database migrations and collect static files before starting Gunicorn. Set `DJANGO_SECRET_KEY` in the Railway service variables before deploying; production startup fails explicitly if it is missing. The service uses SQLite for Django migrations and WhiteNoise to serve collected static files.
