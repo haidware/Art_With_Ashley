@@ -248,3 +248,62 @@ h1, h2, h3, p { margin-top: 0; }
   .section-heading > .dark-button { align-self: center; }
   .search-form input { width: 145px; }
 }
+
+.live-now-banner { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 7%; color: #f7efe3; background: #17140e; }
+.live-now-banner h2 { margin: 5px 0 3px; font: 700 22px/1.2 Georgia,serif; }
+.live-now-banner p { margin: 0; color: #e4dccf; font-size: 14px; }
+.live-now-banner p strong { color: var(--gold-light); }
+.live-now-label { display: flex; align-items: center; gap: 8px; color: var(--gold-light); font-size: 12px; font-weight: 700; letter-spacing: .07em; }
+.live-auction-page { padding: 34px max(5%,calc((100% - 1100px)/2)) 48px; color: #211b12; background: #fbf5eb; }
+.live-auction-heading { margin: 0 auto 25px; text-align: center; }
+.live-auction-heading .eyebrow { display: flex; align-items: center; justify-content: center; gap: 9px; color: #8a281d; }
+.live-auction-heading h1 { margin: 5px 0 9px; font: 700 clamp(32px,5vw,48px)/1.1 Georgia,serif; }
+.live-auction-heading > p:last-child { max-width: 680px; margin: auto; color: #625a4e; font-size: 15px; line-height: 1.5; }
+.live-auction-grid { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(320px,.8fr); gap: 22px; align-items: stretch; }
+.live-artwork, .bid-panel { overflow: hidden; border: 1px solid #e3d7c6; border-radius: 10px; background: #fffaf2; box-shadow: 0 4px 16px #3d2c1710; }
+.live-artwork { display: flex; flex-direction: column; }
+.live-artwork img { display: block; width: 100%; height: 390px; object-fit: cover; object-position: center 35%; }
+.live-artwork > div { padding: 16px 19px; }
+.live-artwork > div > span { color: #896322; font-size: 11px; font-weight: 700; letter-spacing: .1em; }
+.live-artwork h2 { margin: 5px 0; font: 700 24px/1.2 Georgia,serif; }
+.live-artwork p { margin: 0; color: #625a4e; font-size: 14px; }
+.bid-panel { padding: 22px; }
+.auction-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 13px; border-bottom: 1px solid #e3d7c6; color: #8a281d; font-size: 13px; font-weight: 700; text-transform: uppercase; }
+.auction-state .countdown { position: static; margin: 0; }
+.auction-state .countdown b { color: #fff; background: #211b12; font-size: 14px; }
+.auction-state .countdown small { color: #625a4e; }
+.bid-label { margin: 18px 0 0; color: #625a4e; font-size: 14px; }
+.current-bid { margin: 0; color: #211b12; font: 700 40px/1.2 Georgia,serif; }
+.bidder-line, .next-bid-line { margin: 8px 0; color: #625a4e; font-size: 14px; }
+.bidder-line strong, .next-bid-line strong { color: #211b12; }
+.bid-form { display: grid; gap: 8px; margin-top: 20px; }
+.bid-form label { margin-top: 4px; font-size: 13px; font-weight: 700; }
+.bid-form input { width: 100%; min-height: 43px; padding: 9px 12px; border: 1px solid #d8cbb8; border-radius: 6px; background: #fff; font: inherit; font-size: 15px; }
+.bid-form button { min-height: 44px; margin-top: 6px; justify-content: center; font-size: 15px; }
+.bid-form button:disabled { cursor: not-allowed; opacity: .6; }
+.bid-message { min-height: 19px; margin: 2px 0 0; color: #72521e; font-size: 13px; }
+.demo-disclaimer { margin: 12px 0 0; color: #6b6255; font-size: 12px; line-height: 1.5; }
+.recent-bids { margin-top: 25px; padding: 20px; border: 1px solid #e3d7c6; border-radius: 10px; background: #fffaf2; }
+.recent-bids > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.recent-bids h2 { margin: 0; font: 700 21px Georgia,serif; }
+.recent-bids > div p { margin: 0; color: #625a4e; font-size: 13px; }
+.recent-bids ol { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.recent-bids li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 6px; background: #f7efe3; }
+.recent-bids li span { display: flex; flex-direction: column; gap: 3px; }
+.recent-bids li strong { font-size: 14px; }
+.recent-bids li small { color: #625a4e; font-size: 12px; }
+.recent-bids li > b { color: #72521e; font-size: 16px; }
+.recent-bids .no-bids { justify-content: flex-start; color: #625a4e; font-size: 14px; }
+.no-live-auction { min-height: 330px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 35px 20px; text-align: center; background: #fbf5eb; }
+.no-live-auction h1 { margin: 4px 0 8px; font: 700 34px Georgia,serif; }
+.no-live-auction p:not(.eyebrow) { margin: 0 0 18px; color: #625a4e; }
+
+@media (max-width: 680px) {
+  .live-now-banner { align-items: flex-start; flex-direction: column; padding: 16px 5%; }
+  .live-now-banner h2 { font-size: 20px; }
+  .live-auction-page { padding: 25px 4% 34px; }
+  .live-auction-grid { grid-template-columns: 1fr; gap: 14px; }
+  .live-artwork img { height: min(74vw,390px); }
+  .bid-panel { padding: 17px; }
+  .recent-bids { padding: 15px; }
+}

@@ -11,6 +11,10 @@ py manage.py runserver
 
 Open `http://127.0.0.1:8000/`. The navigation includes the home page, auctions, art discovery, marketplace, seller information, about, collections, auction calendar, and private sales. The supplied reference image's artwork and auction scenes are included as local image crops in `static/images/`.
 
+## Live auction demo
+
+Open `/live-auction/` to join the seeded African Heritage Portrait demo auction. It starts at $48,500, requires a $1,500 minimum increment, and refreshes bids and auction status every two seconds. Enter a display name to place a demo bid; no payment is collected and identities are not verified. The demo event and opening bid are created by the auction data migration.
+
 ## Railway deployment
 
 Railway uses the start command in `railway.toml`. Set `DJANGO_SECRET_KEY` in the Railway service variables before deploying; production startup fails explicitly if it is missing. The service uses SQLite for Django migrations and WhiteNoise to serve collected static files.

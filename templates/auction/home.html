@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block content %}
 <section class="home-hero">
   <div class="hero-copy">
@@ -9,14 +10,20 @@
     <div class="hero-actions"><a class="gold-button" href="{% url 'explore' %}">Explore Art <span>→</span></a><a class="video-button" href="{% url 'about' %}"><span class="play-icon">▶</span> Watch Our Story</a></div>
   </div>
   <aside class="live-card">
-    <div class="live-heading"><span><i class="live-dot"></i> LIVE AUCTION</span><b>On Air</b></div>
-    <div class="live-item">
+    {% if live_event %}
+    <div class="live-heading"><span><i class="live-dot"></i> LIVE AUCTION</span><b>Demo</b></div>
+    <div class="live-item" data-live-auction data-status-url="{% url 'auction_status' %}">
       <img src="/static/images/live-portrait.jpg" alt="African Heritage Portrait from the live auction">
-      <div><h2>African Heritage Portrait</h2><p>Current Bid</p><strong>$48,500</strong><small>Next Minimum Bid: $50,000</small></div>
+      <div><h2>{{ live_event.event.title }}</h2><p>Current Bid</p><strong data-current-bid>{{ live_event.current_bid }}</strong><small>Next Minimum Bid: <span data-next-minimum>{{ live_event.next_minimum_bid }}</span></small></div>
     </div>
-    <div class="countdown" aria-label="Auction countdown"><span><b>00</b><small>Hrs</small></span><i>:</i><span><b>12</b><small>Min</small></span><i>:</i><span><b>34</b><small>Sec</small></span></div>
-    <a href="{% url 'auctions' %}" class="gold-button bid-button">Place Your Bid <span>→</span></a>
-    <p class="bidders">♟ 142 Bidders Online</p>
+    <div class="countdown" data-countdown="{{ live_event.event.ends_at|date:'c' }}" aria-label="Auction countdown"><span><b data-hours>00</b><small>Hrs</small></span><i>:</i><span><b data-minutes>00</b><small>Min</small></span><i>:</i><span><b data-seconds>00</b><small>Sec</small></span></div>
+    <a href="{% url 'live_auction' %}" class="gold-button bid-button">Place Your Bid <span>→</span></a>
+    <p class="bidders">Demo auction · no real money</p>
+    {% else %}
+    <div class="live-heading"><span>AUCTION HOUSE</span></div>
+    <div class="live-item"><img src="/static/images/live-portrait.jpg" alt="African Heritage Portrait"><div><h2>Coming up</h2><p>New live demo auction soon</p></div></div>
+    <a href="{% url 'auctions' %}" class="gold-button bid-button">Explore Auctions <span>→</span></a>
+    {% endif %}
   </aside>
 </section>
 
@@ -50,3 +57,4 @@
   <a href="{% url 'sell' %}" class="service-card service-sell"><span class="service-copy"><b>Sell With AWA</b><small>Showcase your art to a global<br>audience of collectors.</small><span class="gold-button">Get Started <span>→</span></span></span></a>
 </section>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/live-auction.js' %}" defer></script>{% endblock %}

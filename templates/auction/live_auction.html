@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Live Demo Auction | Art With Ashley{% endblock %}
+{% block content %}
+<section class="live-auction-page" data-live-auction data-status-url="{% url 'auction_status' %}" data-bid-url="{% url 'place_bid' %}">
+  <div class="live-auction-heading">
+    <p class="eyebrow"><i class="live-dot"></i> LIVE NOW · DEMO AUCTION</p>
+    <h1>{{ event.title }}</h1>
+    <p>Practice the excitement of live bidding. This demo uses no real money and does not verify identities.</p>
+  </div>
+  <div class="live-auction-grid">
+    <article class="live-artwork">
+      <img src="{% static 'images/live-portrait.jpg' %}" alt="African Heritage Portrait">
+      <div><span>FEATURED ARTWORK</span><h2>African Heritage Portrait</h2><p>A striking portrait from the Art With Ashley collection.</p></div>
+    </article>
+    <section class="bid-panel" aria-label="Live bidding">
+      <div class="auction-state"><span data-auction-state>{{ state|title }}</span><span class="countdown" data-countdown="{{ event.ends_at|date:'c' }}"><span><b data-hours>00</b><small>Hrs</small></span><i>:</i><span><b data-minutes>00</b><small>Min</small></span><i>:</i><span><b data-seconds>00</b><small>Sec</small></span></span></div>
+      <p class="bid-label">Current bid</p>
+      <p class="current-bid" data-current-bid>{{ current_bid_display }}</p>
+      <p class="bidder-line">Leading bidder: <strong data-current-bidder>{{ event.current_bidder }}</strong></p>
+      <p class="next-bid-line">Next minimum bid <strong data-next-minimum>{{ next_minimum_bid_display }}</strong></p>
+      <form class="bid-form" data-bid-form method="post" action="{% url 'place_bid' %}">
+        {% csrf_token %}
+        <label for="bidder-name">Your display name</label>
+        <input id="bidder-name" name="bidder_name" maxlength="60" autocomplete="nickname" required placeholder="e.g. Art Lover">
+        <label for="bid-amount">Your bid (USD)</label>
+        <input id="bid-amount" name="amount" type="number" min="{{ event.next_minimum_bid|floatformat:2 }}" step="0.01" value="{{ event.next_minimum_bid|floatformat:2 }}" required>
+        <p class="bid-message" data-bid-message role="status" aria-live="polite"></p>
+        <button class="gold-button" type="submit">Place Demo Bid <span>→</span></button>
+      </form>
+      <p class="demo-disclaimer">Demo only. No payment is collected, and bids are not binding.</p>
+    </section>
+  </div>
+  <section class="recent-bids">
+    <div><h2>Recent bids</h2><p><span data-bid-count>{{ event.bids.count }}</span> demo bids received</p></div>
+    <ol data-bid-list>
+      {% for bid in bids %}
+      <li><span><strong>{{ bid.bidder_name }}</strong><small>{{ bid.created_at|date:"M j, g:i:s A" }}</small></span><b>${{ bid.amount|floatformat:2 }}</b></li>
+      {% empty %}
+      <li class="no-bids">Opening bid placed. Be the first to raise it.</li>
+      {% endfor %}
+    </ol>
+  </section>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/live-auction.js' %}" defer></script>{% endblock %}

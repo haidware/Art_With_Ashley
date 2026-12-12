@@ -1,4 +1,13 @@
+import re
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+from django.http import JsonResponse
 from django.shortcuts import render
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_POST
+
+from .models import AuctionBid, AuctionEvent
 
 
 ARTWORKS = [
@@ -129,7 +138,182 @@ PAGE_CONTENT = {
 
 
 def home(request):
-    return render(request, "auction/home.html", {"artworks": ARTWORKS})
+    return render(
+        request,
+        "auction/home.html",
+        {"artworks": ARTWORKS, "live_event": get_live_event_context()},
+    )
+
+
+def get_live_event():
+    now = timezone.now()
+    return (
+        AuctionEvent.objects.filter(
+            is_demo=True,
+            starts_at__lte=now,
+            ends_at__gt=now,
+        )
+        .order_by("ends_at")
+        .first()
+    )
+
+
+def get_demo_event():
+    return get_live_event() or (
+        AuctionEvent.objects.filter(is_demo=True)
+        .order_by("-starts_at")
+        .first()
+    )
+
+
+def format_money(amount):
+    if amount == amount.to_integral_value():
+        return f"${amount:,.0f}"
+    return f"${amount:,.2f}"
+
+
+def get_live_event_context():
+    event = get_live_event()
+    if event is None:
+        return None
+    return {
+        "event": event,
+        "current_bid": format_money(event.current_bid),
+        "next_minimum_bid": format_money(event.next_minimum_bid),
+    }
+
+
+def event_state(event, now=None):
+    now = now or timezone.now()
+    if now < event.starts_at:
+        return "scheduled"
+    if now >= event.ends_at:
+        return "ended"
+    return "live"
+
+
+@require_GET
+def live_auction(request):
+    event = get_demo_event()
+    if event is None:
+        return render(request, "auction/no_live_auction.html", status=404)
+    return render(
+        request,
+        "auction/live_auction.html",
+        {
+            "event": event,
+            "state": event_state(event),
+            "current_bid_display": format_money(event.current_bid),
+            "next_minimum_bid_display": format_money(event.next_minimum_bid),
+            "bids": event.bids.all()[:10],
+        },
+    )
+
+
+@require_GET
+def auction_status(request):
+    event = get_demo_event()
+    if event is None:
+        return JsonResponse({"error": "No demo auction is available."}, status=404)
+
+    recent_bids = [
+        {
+            "bidder_name": bid.bidder_name,
+            "amount": format_money(bid.amount),
+            "created_at": timezone.localtime(bid.created_at)
+            .strftime("%b %d, %I:%M:%S %p")
+            .replace(" 0", " "),
+        }
+        for bid in event.bids.all()[:10]
+    ]
+    return JsonResponse(
+        {
+            "title": event.title,
+            "state": event_state(event),
+            "current_bid": format_money(event.current_bid),
+            "next_minimum_bid": format_money(event.next_minimum_bid),
+            "current_bidder": event.current_bidder,
+            "bid_count": event.bids.count(),
+            "ends_at": event.ends_at.isoformat(),
+            "recent_bids": recent_bids,
+        }
+    )
+
+
+@require_POST
+def place_bid(request):
+    bidder_name = request.POST.get("bidder_name", "").strip()
+    raw_amount = request.POST.get("amount", "").strip()
+    if not bidder_name or len(bidder_name) > 60:
+        return JsonResponse(
+            {"error": "Enter a display name (up to 60 characters)."}, status=400
+        )
+    if not re.fullmatch(r"\d{1,10}(?:\.\d{1,2})?", raw_amount):
+        return JsonResponse(
+            {"error": "Enter a valid bid amount with up to two decimal places."},
+            status=400,
+        )
+    try:
+        amount = Decimal(raw_amount).quantize(Decimal("0.01"))
+    except InvalidOperation:
+        return JsonResponse({"error": "Enter a valid bid amount."}, status=400)
+
+    with transaction.atomic():
+        now = timezone.now()
+        event = (
+            AuctionEvent.objects.select_for_update()
+            .filter(is_demo=True, starts_at__lte=now, ends_at__gt=now)
+            .order_by("ends_at")
+            .first()
+        )
+        if event is None:
+            event = (
+                AuctionEvent.objects.select_for_update()
+                .filter(is_demo=True)
+                .order_by("-starts_at")
+                .first()
+            )
+        if event is None:
+            return JsonResponse(
+                {"error": "No demo auction is available."}, status=404
+            )
+        state = event_state(event)
+        if state != "live":
+            message = (
+                "This auction has not started yet."
+                if state == "scheduled"
+                else "This auction has ended."
+            )
+            return JsonResponse({"error": message, "state": state}, status=409)
+
+        minimum_bid = event.next_minimum_bid
+        if amount < minimum_bid:
+            return JsonResponse(
+                {
+                    "error": f"The next minimum bid is {format_money(minimum_bid)}.",
+                    "next_minimum_bid": format_money(minimum_bid),
+                },
+                status=400,
+            )
+
+        AuctionBid.objects.create(
+            event=event,
+            bidder_name=bidder_name,
+            amount=amount,
+        )
+        event.current_bid = amount
+        event.current_bidder = bidder_name
+        event.save(update_fields=["current_bid", "current_bidder"])
+
+    return JsonResponse(
+        {
+            "accepted": True,
+            "message": "Your demo bid is leading.",
+            "current_bid": format_money(amount),
+            "next_minimum_bid": format_money(amount + event.minimum_increment),
+        },
+        status=201,
+    )
 
 
 def landing_page(request, page_key):
@@ -146,7 +330,12 @@ def landing_page(request, page_key):
     return render(
         request,
         "auction/landing.html",
-        {"page": page, "artworks": artworks, "query": query},
+        {
+            "page": page,
+            "artworks": artworks,
+            "query": query,
+            "live_event": get_live_event_context(),
+        },
     )
 
 
