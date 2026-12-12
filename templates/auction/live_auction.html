@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Live Auction | Art With Ashley{% endblock %}
 {% block content %}
-<section class="live-auction-page" data-live-auction data-status-url="{% url 'auction_status' %}" data-bid-url="{% url 'place_bid' %}">
+<section class="live-auction-page" data-live-auction data-auction-state="{{ state }}" data-status-url="{% url 'auction_status' %}?event={{ event.slug|urlencode }}" data-bid-url="{% url 'place_bid' %}">
   <div class="live-auction-heading">
     <div>
       <p class="eyebrow"><i class="live-dot"></i> <span data-auction-label>{% if state == 'scheduled' %}UPCOMING AUCTION{% elif state == 'ended' %}AUCTION CLOSED{% else %}LIVE AUCTION{% endif %}</span></p>
@@ -18,6 +18,10 @@
       </span>
     </div>
   </div>
+
+  {% if admin_preview %}
+  <p class="admin-preview-notice">Admin live preview · This is the bidder view for this auction. Bidding is disabled in this preview.</p>
+  {% endif %}
 
   <div class="live-auction-layout">
     <aside class="auction-item-panel" aria-labelledby="auction-item-title">
@@ -49,8 +53,12 @@
         <div><dt>Next minimum</dt><dd data-next-minimum>{{ next_minimum_bid_display }}</dd></div>
       </dl>
       <p class="current-leader">Current leader: <strong data-current-bidder>{{ event.current_bidder|default:"No bids yet" }}</strong></p>
+      {% if not admin_preview %}
       <form class="bid-form" data-bid-form method="post" action="{% url 'place_bid' %}">
         {% csrf_token %}
+        <input type="hidden" name="event_slug" value="{{ event.slug }}">
+        <input type="hidden" id="bidder-slot-number" name="slot_number" value="">
+        <p class="selected-seat-message" data-selected-seat-message role="status" aria-live="polite">Choose a seat on the bidder board to start.</p>
         <label for="bidder-name">Your display name</label>
         <input id="bidder-name" name="bidder_name" maxlength="60" autocomplete="nickname" required placeholder="e.g. Art Lover" {% if state != 'live' %}disabled{% endif %}>
         <label for="bidder-email">Contact email</label>
@@ -62,9 +70,10 @@
         </div>
         <input id="bid-amount" name="amount" type="number" min="{{ event.next_minimum_bid|floatformat:2 }}" step="0.01" value="{{ event.next_minimum_bid|floatformat:2 }}" required {% if state != 'live' %}disabled{% endif %}>
         <p class="bid-message" data-bid-message role="status" aria-live="polite"></p>
-        <button class="gold-button" type="submit" {% if state != 'live' %}disabled{% endif %}>Place Bid <span>→</span></button>
+        <button class="gold-button" type="submit" disabled>Place Bid <span>→</span></button>
       </form>
       <p class="demo-disclaimer">Bids are recorded for this auction. The auction team will contact the winner directly to verify details and arrange payment and shipping.</p>
+      {% endif %}
     </aside>
 
     <section class="bidder-board" aria-labelledby="bidder-board-title">
@@ -72,7 +81,7 @@
         <div><p class="eyebrow">LIVE BIDDER BOARD</p><h2 id="bidder-board-title">Bidder seats</h2></div>
         <p><span data-participant-count>{{ participants|length }}</span> bidders</p>
       </div>
-      <p class="board-instructions">Seat numbers stay in order. The current winning bid is highlighted in green.</p>
+      <p class="board-instructions">{% if admin_preview %}This board updates live as bidders choose seats and place bids.{% else %}Choose an available seat to join. Seat numbers stay in order, and the leading bid is highlighted in green.{% endif %}</p>
       <div class="bidder-grid" data-bidder-grid>
         {% for seat in bidder_seats %}
         <article class="bidder-slot{% if not seat.participant %} is-vacant{% elif seat.participant.display_name == event.current_bidder %} is-leading{% endif %}{% if state == 'ended' and seat.participant.display_name == winner %} is-winner{% endif %}" aria-label="Seat {{ seat.slot_number }}{% if seat.participant %}: {{ seat.participant.display_name }}{% else %}: available{% endif %}">
@@ -88,6 +97,9 @@
           {% else %}
           <h3>Open seat</h3>
           <p class="seat-vacant-label">Waiting for a bidder</p>
+          {% endif %}
+          {% if not admin_preview %}
+          <button type="button" class="seat-select" data-seat-number="{{ seat.slot_number }}" data-seat-owner="{% if seat.participant %}{{ seat.participant.display_name }}{% endif %}" aria-label="{% if seat.participant %}Select if this is your seat #{{ seat.slot_number|stringformat:'02d' }}{% else %}Choose seat #{{ seat.slot_number|stringformat:'02d' }}{% endif %}"{% if seat.participant or state != 'live' %} disabled{% endif %}>{% if seat.participant %}Occupied{% else %}Choose seat{% endif %}</button>
           {% endif %}
         </article>
         {% endfor %}

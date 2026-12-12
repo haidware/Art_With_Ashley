@@ -1,6 +1,10 @@
 from django.contrib import admin
+from django.shortcuts import get_object_or_404, render
+from django.urls import path, reverse
+from django.utils.html import format_html
 
 from .models import AuctionBid, AuctionBidder, AuctionEvent
+from .views import build_live_auction_context
 
 
 class AuctionBidderInline(admin.TabularInline):
@@ -22,10 +26,16 @@ class AuctionEventAdmin(admin.ModelAdmin):
         "ends_at",
         "opening_bid",
         "current_bid",
+        "live_preview_link",
     )
     list_filter = ("is_demo",)
     search_fields = ("title", "slug")
-    readonly_fields = ("current_bid", "current_bidder", "created_at")
+    readonly_fields = (
+        "current_bid",
+        "current_bidder",
+        "created_at",
+        "live_preview_link",
+    )
     inlines = (AuctionBidderInline,)
     fieldsets = (
         (
@@ -37,6 +47,7 @@ class AuctionEventAdmin(admin.ModelAdmin):
                     "description",
                     "artwork_image_url",
                     "video_url",
+                    "live_preview_link",
                 ),
                 "description": (
                     "Use publicly reachable image and video URLs. File uploads "
@@ -61,6 +72,31 @@ class AuctionEventAdmin(admin.ModelAdmin):
             {"fields": ("starts_at", "ends_at", "created_at")},
         ),
     )
+
+    def get_urls(self):
+        custom_urls = [
+            path(
+                "<int:object_id>/live-preview/",
+                self.admin_site.admin_view(self.live_preview_view),
+                name="auction_auctionevent_live_preview",
+            ),
+        ]
+        return custom_urls + super().get_urls()
+
+    def live_preview_view(self, request, object_id):
+        event = get_object_or_404(AuctionEvent, pk=object_id)
+        context = build_live_auction_context(event, admin_preview=True)
+        return render(request, "auction/live_auction.html", context)
+
+    @admin.display(description="Live preview")
+    def live_preview_link(self, obj):
+        if obj is None or obj.pk is None:
+            return "Save this auction to preview it."
+        url = reverse("admin:auction_auctionevent_live_preview", args=[obj.pk])
+        return format_html(
+            '<a href="{}" target="_blank" rel="noopener">Open preview</a>',
+            url,
+        )
 
     def save_model(self, request, obj, form, change):
         if not change or not obj.bids.exists():

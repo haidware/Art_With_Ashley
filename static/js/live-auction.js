@@ -52,16 +52,28 @@
       maximumFractionDigits: 2,
     }).format(amount);
 
-  const updateBidderGrid = (grid, participants, state, winner) => {
+  const updateBidderGrid = (grid, participants, state, winner, root) => {
     if (!grid) return;
+    const form = root.querySelector("[data-bid-form]");
+    let selectedSlot = form ? Number(form.elements.slot_number.value) : 0;
+    const bidderName = form ? form.elements.bidder_name.value.trim() : "";
     grid.replaceChildren();
     const participantsBySlot = new Map(
       participants.map((participant) => [participant.slot_number, participant]),
     );
-    const seatCount = Math.max(
+    if (
+      selectedSlot
+      && participantsBySlot.has(selectedSlot)
+      && participantsBySlot.get(selectedSlot).display_name !== bidderName
+    ) {
+      form.elements.slot_number.value = "";
+      selectedSlot = 0;
+    }
+    let seatCount = Math.max(
       35,
       ...participants.map((participant) => participant.slot_number),
     );
+    if (participants.length >= seatCount) seatCount += 1;
     for (let slotNumber = 1; slotNumber <= seatCount; slotNumber += 1) {
       const participant = participantsBySlot.get(slotNumber);
       const isWinner =
@@ -72,7 +84,8 @@
       const top = document.createElement("div");
       const number = document.createElement("span");
       const status = document.createElement("span");
-      slot.className = `bidder-slot${participant ? "" : " is-vacant"}${isLeading ? " is-leading" : ""}${isWinner ? " is-winner" : ""}`;
+      const isSelected = selectedSlot === slotNumber;
+      slot.className = `bidder-slot${participant ? "" : " is-vacant"}${isLeading ? " is-leading" : ""}${isWinner ? " is-winner" : ""}${isSelected ? " is-selected" : ""}`;
       slot.setAttribute(
         "aria-label",
         `Seat ${slotNumber}${participant ? `: ${participant.display_name}` : ": available"}`,
@@ -115,6 +128,32 @@
         waiting.textContent = "Waiting for a bidder";
         slot.append(name, waiting);
       }
+      if (form) {
+        const seatButton = document.createElement("button");
+        seatButton.type = "button";
+        seatButton.className = "seat-select";
+        seatButton.dataset.seatNumber = String(slotNumber);
+        seatButton.dataset.seatOwner = participant ? participant.display_name : "";
+        seatButton.textContent = isSelected
+          ? "Selected"
+          : participant
+            ? bidderName === participant.display_name
+              ? "Select my seat"
+              : "Occupied"
+            : "Choose seat";
+        seatButton.setAttribute(
+          "aria-label",
+          isSelected
+              ? `Seat #${String(slotNumber).padStart(2, "0")} selected`
+              : participant
+                ? `Select if this is your seat #${String(slotNumber).padStart(2, "0")}`
+                : `Choose seat #${String(slotNumber).padStart(2, "0")}`,
+        );
+        seatButton.disabled =
+          state !== "live"
+          || Boolean(participant && bidderName !== participant.display_name);
+        slot.append(seatButton);
+      }
       grid.append(slot);
     }
 
@@ -126,6 +165,48 @@
     if (noWinnerMessage) noWinnerMessage.hidden = state !== "ended" || Boolean(winner);
     const winnerName = document.querySelector("[data-winner-name]");
     if (winnerName) winnerName.textContent = winner || "";
+  };
+
+  const updateSeatSelection = (root, isLive) => {
+    const form = root.querySelector("[data-bid-form]");
+    if (!form) return;
+    const selectedSlot = Number(form.elements.slot_number.value);
+    const bidderName = form.elements.bidder_name.value.trim();
+    const message = form.querySelector("[data-selected-seat-message]");
+    const submitButton = form.querySelector('button[type="submit"]');
+
+    root.querySelectorAll("[data-seat-number]").forEach((button) => {
+      const owner = button.dataset.seatOwner;
+      const isSelected = selectedSlot === Number(button.dataset.seatNumber);
+      const slot = button.closest(".bidder-slot");
+      button.disabled = !isLive || Boolean(owner && owner !== bidderName);
+      button.textContent = isSelected
+        ? "Selected"
+        : owner
+          ? owner === bidderName
+            ? "Select my seat"
+            : "Occupied"
+          : "Choose seat";
+      const seatNumber = String(button.dataset.seatNumber).padStart(2, "0");
+      button.setAttribute(
+        "aria-label",
+        isSelected
+          ? `Seat #${seatNumber} selected`
+          : owner
+            ? `Select if this is your seat #${seatNumber}`
+            : `Choose seat #${seatNumber}`,
+      );
+      if (slot) slot.classList.toggle("is-selected", isSelected);
+    });
+
+    if (message) {
+      message.textContent = selectedSlot
+        ? `Seat #${String(selectedSlot).padStart(2, "0")} selected. Enter your details and bid amount.`
+        : "Choose an available seat on the bidder board to start.";
+    }
+    if (submitButton) {
+      submitButton.disabled = !isLive || !selectedSlot;
+    }
   };
 
   const updateBidChoices = (form, minimum, increment, isLive) => {
@@ -190,6 +271,7 @@
     });
     if (!response.ok) throw new Error("Unable to refresh auction status.");
     const status = await response.json();
+    root.dataset.auctionState = status.state;
 
     document.querySelectorAll("[data-current-bid]").forEach((element) => {
       element.textContent = status.current_bid;
@@ -220,6 +302,7 @@
       status.participants,
       status.state,
       status.winner,
+      root,
     );
     const bidCount = document.querySelector("[data-bid-count]");
     if (bidCount) bidCount.textContent = status.bid_count;
@@ -245,7 +328,7 @@
       form.querySelectorAll("input").forEach((control) => {
         control.disabled = !isLive;
       });
-      form.querySelector('button[type="submit"]').disabled = !isLive;
+      updateSeatSelection(root, isLive);
     }
   };
 
@@ -253,6 +336,15 @@
   window.setInterval(updateCountdowns, 1000);
 
   auctionRoots.forEach((root) => {
+    root.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-seat-number]");
+      if (!button || button.disabled) return;
+      const form = root.querySelector("[data-bid-form]");
+      if (!form) return;
+      form.elements.slot_number.value = button.dataset.seatNumber;
+      updateSeatSelection(root, root.dataset.auctionState === "live");
+    });
+
     refreshAuction(root).catch((error) => {
       const message = document.querySelector("[data-bid-message]");
       if (message) message.textContent = error.message;
@@ -266,6 +358,9 @@
 
     const form = document.querySelector("[data-bid-form]");
     if (!form) return;
+    form.elements.bidder_name.addEventListener("input", () => {
+      updateSeatSelection(root, root.dataset.auctionState === "live");
+    });
     form.elements.amount.addEventListener("input", () => {
       form.querySelectorAll("[data-bid-choice]").forEach((choice) => {
         const selected = Number(choice.value) === Number(form.elements.amount.value);
@@ -298,9 +393,7 @@
       } catch (error) {
         message.textContent = error.message;
       } finally {
-        if (!form.elements.amount.disabled) {
-          submitButton.disabled = false;
-        }
+        updateSeatSelection(root, !form.elements.amount.disabled);
       }
     });
   });

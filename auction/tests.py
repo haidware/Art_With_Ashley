@@ -31,6 +31,7 @@ class LiveAuctionTests(TestCase):
                 "bidder_name": "First Collector",
                 "email": "first@example.com",
                 "amount": "50000.00",
+                "slot_number": "1",
             },
         )
         second_bid = self.client.post(
@@ -39,6 +40,7 @@ class LiveAuctionTests(TestCase):
                 "bidder_name": "Second Collector",
                 "email": "second@example.com",
                 "amount": "51500.00",
+                "slot_number": "2",
             },
         )
         leading_bid = self.client.post(
@@ -47,6 +49,7 @@ class LiveAuctionTests(TestCase):
                 "bidder_name": "First Collector",
                 "email": "first@example.com",
                 "amount": "53000.00",
+                "slot_number": "1",
             },
         )
 
@@ -80,6 +83,7 @@ class LiveAuctionTests(TestCase):
                 "bidder_name": "Collector",
                 "email": "collector@example.com",
                 "amount": "49999.99",
+                "slot_number": "1",
             },
         )
 
@@ -94,12 +98,136 @@ class LiveAuctionTests(TestCase):
                 "bidder_name": "Collector",
                 "email": "collector@example.com",
                 "amount": "50,000",
+                "slot_number": "1",
             },
         )
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("valid bid amount", response.json()["error"])
         self.assertEqual(AuctionBid.objects.count(), 0)
+
+    def test_requires_an_available_selected_seat(self):
+        response = self.client.post(
+            reverse("place_bid"),
+            {
+                "bidder_name": "Collector",
+                "email": "collector@example.com",
+                "amount": "50000",
+                "slot_number": "1",
+            },
+        )
+        self.assertEqual(response.status_code, 201)
+
+        taken_seat = self.client.post(
+            reverse("place_bid"),
+            {
+                "bidder_name": "Another Collector",
+                "email": "another@example.com",
+                "amount": "51500",
+                "slot_number": "1",
+            },
+        )
+        available_seat = self.client.post(
+            reverse("place_bid"),
+            {
+                "bidder_name": "Another Collector",
+                "email": "another@example.com",
+                "amount": "51500",
+                "slot_number": "7",
+            },
+        )
+
+        self.assertEqual(taken_seat.status_code, 409)
+        self.assertIn("already been taken", taken_seat.json()["error"])
+        self.assertEqual(available_seat.status_code, 201)
+        self.assertEqual(
+            self.event.participants.get(email="another@example.com").slot_number,
+            7,
+        )
+
+    def test_rejects_bid_without_selected_seat(self):
+        response = self.client.post(
+            reverse("place_bid"),
+            {
+                "bidder_name": "Collector",
+                "email": "collector@example.com",
+                "amount": "50000",
+            },
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Choose an available seat", response.json()["error"])
+        self.assertEqual(AuctionBid.objects.count(), 0)
+
+    def test_status_and_bid_target_the_selected_auction_event(self):
+        other_event = AuctionEvent.objects.create(
+            slug="other-live-art",
+            title="Another Live Artwork",
+            is_demo=False,
+            opening_bid=Decimal("700.00"),
+            current_bid=Decimal("700.00"),
+            minimum_increment=Decimal("25.00"),
+            current_bidder="",
+            starts_at=timezone.now() - timedelta(minutes=5),
+            ends_at=timezone.now() + timedelta(hours=2),
+        )
+
+        status = self.client.get(
+            reverse("auction_status"),
+            {"event": other_event.slug},
+        ).json()
+        response = self.client.post(
+            reverse("place_bid"),
+            {
+                "event_slug": other_event.slug,
+                "bidder_name": "Other Collector",
+                "email": "other@example.com",
+                "amount": "725",
+                "slot_number": "4",
+            },
+        )
+
+        self.assertEqual(status["title"], other_event.title)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["slot_number"], 4)
+        self.event.refresh_from_db()
+        other_event.refresh_from_db()
+        self.assertEqual(self.event.current_bid, Decimal("48500.00"))
+        self.assertEqual(other_event.current_bid, Decimal("725.00"))
+
+    def test_existing_bidder_must_keep_their_selected_seat(self):
+        first = self.client.post(
+            reverse("place_bid"),
+            {
+                "bidder_name": "Collector",
+                "email": "collector@example.com",
+                "amount": "50000",
+                "slot_number": "3",
+            },
+        )
+        changed_seat = self.client.post(
+            reverse("place_bid"),
+            {
+                "bidder_name": "Collector",
+                "email": "collector@example.com",
+                "amount": "51500",
+                "slot_number": "4",
+            },
+        )
+        repeated_seat = self.client.post(
+            reverse("place_bid"),
+            {
+                "bidder_name": "Collector",
+                "email": "collector@example.com",
+                "amount": "51500",
+                "slot_number": "3",
+            },
+        )
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(changed_seat.status_code, 409)
+        self.assertEqual(repeated_seat.status_code, 201)
+        self.assertEqual(self.event.participants.get().slot_number, 3)
 
     def test_bid_submission_requires_csrf_token(self):
         client = Client(enforce_csrf_checks=True)
@@ -109,6 +237,7 @@ class LiveAuctionTests(TestCase):
                 "bidder_name": "Collector",
                 "email": "collector@example.com",
                 "amount": "50000",
+                "slot_number": "1",
             },
         )
 
@@ -125,6 +254,7 @@ class LiveAuctionTests(TestCase):
                 "bidder_name": "Collector",
                 "email": "collector@example.com",
                 "amount": "50000",
+                "slot_number": "1",
             },
         )
 
@@ -139,6 +269,7 @@ class LiveAuctionTests(TestCase):
                 "bidder_name": "Winner",
                 "email": "winner@example.com",
                 "amount": "50000",
+                "slot_number": "1",
             },
         )
         self.assertEqual(bid_response.status_code, 201)
@@ -158,6 +289,9 @@ class LiveAuctionTests(TestCase):
         self.assertContains(response, 'aria-label="Seat 1: available"')
         self.assertContains(response, 'aria-label="Seat 35: available"')
         self.assertContains(response, 'name="email"')
+        self.assertContains(response, 'name="slot_number"')
+        self.assertContains(response, 'data-seat-number="1"')
+        self.assertContains(response, "Choose seat")
         self.assertContains(response, 'data-bid-choices')
         self.assertContains(response, "Going for")
 
@@ -168,6 +302,7 @@ class LiveAuctionTests(TestCase):
                 "bidder_name": "Private Collector",
                 "email": "Private@example.com",
                 "amount": "50000",
+                "slot_number": "4",
             },
         )
 
@@ -188,6 +323,7 @@ class LiveAuctionTests(TestCase):
                         "bidder_name": "Collector",
                         "email": email,
                         "amount": "50000",
+                        "slot_number": "1",
                     },
                 )
 
@@ -199,6 +335,7 @@ class LiveAuctionTests(TestCase):
             "bidder_name": "Collector",
             "email": "collector@example.com",
             "amount": "50000",
+            "slot_number": "6",
         }
         first = self.client.post(reverse("place_bid"), bid_data)
         bid_data["amount"] = "51500"
@@ -226,6 +363,20 @@ class LiveAuctionTests(TestCase):
         self.assertContains(response, "artwork_image_url")
         self.assertContains(response, "minimum_increment")
         self.assertContains(response, "starts_at")
+        preview_url = reverse(
+            "admin:auction_auctionevent_live_preview",
+            args=[self.event.pk],
+        )
+        preview = self.client.get(preview_url)
+        self.assertEqual(preview.status_code, 200)
+        self.assertContains(preview, "Admin live preview")
+        self.assertContains(
+            preview,
+            f'data-status-url="/live-auction/status/?event={self.event.slug}"',
+        )
+        self.assertNotContains(preview, 'data-bid-form')
+        self.client.logout()
+        self.assertEqual(self.client.get(preview_url).status_code, 302)
 
     def test_artwork_video_is_rendered_when_configured(self):
         self.event.video_url = "https://media.example.com/artwork-tour.mp4"
