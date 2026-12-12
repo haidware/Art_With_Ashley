@@ -271,7 +271,7 @@
     });
     if (!response.ok) throw new Error("Unable to refresh auction status.");
     const status = await response.json();
-    root.dataset.auctionState = status.state;
+    root.dataset.liveState = status.state;
 
     document.querySelectorAll("[data-current-bid]").forEach((element) => {
       element.textContent = status.current_bid;
@@ -342,7 +342,7 @@
       const form = root.querySelector("[data-bid-form]");
       if (!form) return;
       form.elements.slot_number.value = button.dataset.seatNumber;
-      updateSeatSelection(root, root.dataset.auctionState === "live");
+      updateSeatSelection(root, root.dataset.liveState === "live");
     });
 
     refreshAuction(root).catch((error) => {
@@ -359,7 +359,7 @@
     const form = document.querySelector("[data-bid-form]");
     if (!form) return;
     form.elements.bidder_name.addEventListener("input", () => {
-      updateSeatSelection(root, root.dataset.auctionState === "live");
+      updateSeatSelection(root, root.dataset.liveState === "live");
     });
     form.elements.amount.addEventListener("input", () => {
       form.querySelectorAll("[data-bid-choice]").forEach((choice) => {

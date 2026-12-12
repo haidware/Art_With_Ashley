@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Live Auction | Art With Ashley{% endblock %}
 {% block content %}
-<section class="live-auction-page" data-live-auction data-auction-state="{{ state }}" data-status-url="{% url 'auction_status' %}?event={{ event.slug|urlencode }}" data-bid-url="{% url 'place_bid' %}">
+<section class="live-auction-page" data-live-auction data-live-state="{{ state }}" data-status-url="{% url 'auction_status' %}?event={{ event.slug|urlencode }}" data-bid-url="{% url 'place_bid' %}">
   <div class="live-auction-heading">
     <div>
       <p class="eyebrow"><i class="live-dot"></i> <span data-auction-label>{% if state == 'scheduled' %}UPCOMING AUCTION{% elif state == 'ended' %}AUCTION CLOSED{% else %}LIVE AUCTION{% endif %}</span></p>

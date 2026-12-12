@@ -288,6 +288,7 @@ class LiveAuctionTests(TestCase):
 
         self.assertContains(response, 'aria-label="Seat 1: available"')
         self.assertContains(response, 'aria-label="Seat 35: available"')
+        self.assertContains(response, 'data-live-state="live"')
         self.assertContains(response, 'name="email"')
         self.assertContains(response, 'name="slot_number"')
         self.assertContains(response, 'data-seat-number="1"')
