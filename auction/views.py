@@ -1,6 +1,8 @@
 import re
 from decimal import Decimal, InvalidOperation
 
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Count, Max
 from django.http import JsonResponse
@@ -150,7 +152,6 @@ def get_live_event():
     now = timezone.now()
     return (
         AuctionEvent.objects.filter(
-            is_demo=True,
             starts_at__lte=now,
             ends_at__gt=now,
         )
@@ -159,12 +160,16 @@ def get_live_event():
     )
 
 
-def get_demo_event():
-    return get_live_event() or (
-        AuctionEvent.objects.filter(is_demo=True)
-        .order_by("-starts_at")
-        .first()
-    )
+def get_current_event():
+    event = get_live_event()
+    if event:
+        return event
+    event = AuctionEvent.objects.filter(starts_at__gt=timezone.now()).order_by(
+        "starts_at"
+    ).first()
+    if event:
+        return event
+    return AuctionEvent.objects.order_by("-starts_at").first()
 
 
 def format_money(amount):
@@ -195,7 +200,7 @@ def event_state(event, now=None):
 
 @require_GET
 def live_auction(request):
-    event = get_demo_event()
+    event = get_current_event()
     if event is None:
         return render(request, "auction/no_live_auction.html", status=404)
     state = event_state(event)
@@ -203,6 +208,11 @@ def live_auction(request):
         bid_count=Count("bids"),
         highest_bid=Max("bids__amount"),
     )
+    participants = list(participants)
+    participants_by_slot = {
+        participant.slot_number: participant for participant in participants
+    }
+    seat_count = max(35, max(participants_by_slot, default=0))
     return render(
         request,
         "auction/live_auction.html",
@@ -218,6 +228,13 @@ def live_auction(request):
             "next_minimum_bid_display": format_money(event.next_minimum_bid),
             "opening_bid_display": format_money(event.opening_bid),
             "participants": participants,
+            "bidder_seats": [
+                {
+                    "slot_number": slot_number,
+                    "participant": participants_by_slot.get(slot_number),
+                }
+                for slot_number in range(1, seat_count + 1)
+            ],
             "bids": event.bids.all()[:10],
         },
     )
@@ -225,7 +242,7 @@ def live_auction(request):
 
 @require_GET
 def auction_status(request):
-    event = get_demo_event()
+    event = get_current_event()
     if event is None:
         return JsonResponse({"error": "No demo auction is available."}, status=404)
 
@@ -250,6 +267,7 @@ def auction_status(request):
             "state": event_state(event),
             "current_bid": format_money(event.current_bid),
             "next_minimum_bid": format_money(event.next_minimum_bid),
+            "minimum_increment": format_money(event.minimum_increment),
             "current_bidder": event.current_bidder,
             "winner": (
                 event.current_bidder
@@ -276,6 +294,7 @@ def auction_status(request):
                 for participant in participants
             ],
             "ends_at": event.ends_at.isoformat(),
+            "starts_at": event.starts_at.isoformat(),
             "recent_bids": recent_bids,
         }
     )
@@ -284,11 +303,18 @@ def auction_status(request):
 @require_POST
 def place_bid(request):
     bidder_name = request.POST.get("bidder_name", "").strip()
+    bidder_email = request.POST.get("email", "").strip().casefold()
     raw_amount = request.POST.get("amount", "").strip()
     if not bidder_name or len(bidder_name) > 60:
         return JsonResponse(
             {"error": "Enter a display name (up to 60 characters)."}, status=400
         )
+    if not bidder_email:
+        return JsonResponse({"error": "Enter your email address."}, status=400)
+    try:
+        validate_email(bidder_email)
+    except ValidationError:
+        return JsonResponse({"error": "Enter a valid email address."}, status=400)
     if not re.fullmatch(r"\d{1,10}(?:\.\d{1,2})?", raw_amount):
         return JsonResponse(
             {"error": "Enter a valid bid amount with up to two decimal places."},
@@ -303,14 +329,20 @@ def place_bid(request):
         now = timezone.now()
         event = (
             AuctionEvent.objects.select_for_update()
-            .filter(is_demo=True, starts_at__lte=now, ends_at__gt=now)
+            .filter(starts_at__lte=now, ends_at__gt=now)
             .order_by("ends_at")
             .first()
         )
         if event is None:
             event = (
                 AuctionEvent.objects.select_for_update()
-                .filter(is_demo=True)
+                .filter(starts_at__gt=now)
+                .order_by("starts_at")
+                .first()
+            )
+        if event is None:
+            event = (
+                AuctionEvent.objects.select_for_update()
                 .order_by("-starts_at")
                 .first()
             )
@@ -337,13 +369,36 @@ def place_bid(request):
                 status=400,
             )
 
-        bidder = event.participants.filter(display_name=bidder_name).first()
+        bidder = event.participants.filter(email__iexact=bidder_email).first()
+        if bidder and bidder.display_name != bidder_name:
+            return JsonResponse(
+                {
+                    "error": (
+                        "This email is already linked to another bidder name "
+                        "for this auction."
+                    )
+                },
+                status=409,
+            )
+        if bidder is None:
+            bidder = event.participants.filter(display_name=bidder_name).first()
+            if bidder is not None:
+                return JsonResponse(
+                    {
+                        "error": (
+                            "That bidder name is already in use. Choose another "
+                            "name or use the email linked to it."
+                        )
+                    },
+                    status=409,
+                )
         if bidder is None:
             latest_slot = event.participants.aggregate(
                 latest_slot=Max("slot_number")
             )["latest_slot"]
             bidder = event.participants.create(
                 display_name=bidder_name,
+                email=bidder_email,
                 slot_number=(latest_slot or 0) + 1,
             )
 
@@ -360,7 +415,7 @@ def place_bid(request):
     return JsonResponse(
         {
             "accepted": True,
-            "message": "Your demo bid is leading.",
+            "message": "Your bid is leading.",
             "current_bid": format_money(amount),
             "next_minimum_bid": format_money(amount + event.minimum_increment),
         },

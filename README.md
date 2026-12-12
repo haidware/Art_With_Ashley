@@ -5,15 +5,23 @@ A responsive, server-rendered Django site for an online art auction house.
 ## Run locally
 
 ```powershell
+$env:DJANGO_DEBUG = "1"
 py -m pip install -r requirements.txt
+py manage.py migrate
 py manage.py runserver
 ```
 
 Open `http://127.0.0.1:8000/`. The navigation includes the home page, auctions, art discovery, marketplace, seller information, about, collections, auction calendar, and private sales. The supplied reference image's artwork and auction scenes are included as local image crops in `static/images/`.
 
-## Live auction demo
+## Live auction
 
-Open `/live-auction/` to join the seeded African Heritage Portrait demo auction. It starts at $48,500, requires a $1,500 minimum increment, and refreshes the ordered bidder grid and auction status every two seconds. The highest bidder's slot is highlighted; when the countdown ends, bidding closes and the winner is announced in their slot. Enter a display name to place a demo bid; no payment is collected and identities are not verified. An artwork video can be configured through the event's optional direct video URL; until one is supplied, the page shows a video placeholder. The demo event and opening bid are created by the auction data migration.
+Open `/live-auction/` to view the current or next scheduled auction. The page follows the 35-seat reference layout, shows artwork details and bid history, and refreshes the live price and leading seat every two seconds. Bidders enter a display name and contact email, then choose a suggested amount or enter a higher custom amount. Their seat stays in order; the leading seat turns green, and the winner is announced when bidding closes.
+
+### Staff administration
+
+After running migrations, create an administrator with `py manage.py createsuperuser` and sign in at `/admin/`. Staff can create and schedule auction lots, enter the opening amount and minimum increment, and set the description plus publicly accessible artwork-image and video URLs. For a new lot, its current amount starts at the configured opening bid. Bidder emails are private to the admin and are not included in public auction status. Staff follow up with the winner manually about verification, payment, and shipping; the site does not send emails or process payments.
+
+Media is configured by URL for now. File uploads require persistent media storage to be configured for Railway before they can be safely enabled. The seeded African Heritage Portrait lot remains available as an example.
 
 ## Railway deployment
 

@@ -27,15 +27,27 @@ class LiveAuctionTests(TestCase):
     def test_accepts_minimum_bid_and_updates_status(self):
         first_bid = self.client.post(
             reverse("place_bid"),
-            {"bidder_name": "First Collector", "amount": "50000.00"},
+            {
+                "bidder_name": "First Collector",
+                "email": "first@example.com",
+                "amount": "50000.00",
+            },
         )
         second_bid = self.client.post(
             reverse("place_bid"),
-            {"bidder_name": "Second Collector", "amount": "51500.00"},
+            {
+                "bidder_name": "Second Collector",
+                "email": "second@example.com",
+                "amount": "51500.00",
+            },
         )
         leading_bid = self.client.post(
             reverse("place_bid"),
-            {"bidder_name": "First Collector", "amount": "53000.00"},
+            {
+                "bidder_name": "First Collector",
+                "email": "first@example.com",
+                "amount": "53000.00",
+            },
         )
 
         self.assertEqual(first_bid.status_code, 201)
@@ -64,7 +76,11 @@ class LiveAuctionTests(TestCase):
     def test_rejects_bid_below_next_minimum(self):
         response = self.client.post(
             reverse("place_bid"),
-            {"bidder_name": "Collector", "amount": "49999.99"},
+            {
+                "bidder_name": "Collector",
+                "email": "collector@example.com",
+                "amount": "49999.99",
+            },
         )
 
         self.assertEqual(response.status_code, 400)
@@ -74,7 +90,11 @@ class LiveAuctionTests(TestCase):
     def test_rejects_malformed_bid(self):
         response = self.client.post(
             reverse("place_bid"),
-            {"bidder_name": "Collector", "amount": "50,000"},
+            {
+                "bidder_name": "Collector",
+                "email": "collector@example.com",
+                "amount": "50,000",
+            },
         )
 
         self.assertEqual(response.status_code, 400)
@@ -85,7 +105,11 @@ class LiveAuctionTests(TestCase):
         client = Client(enforce_csrf_checks=True)
         response = client.post(
             reverse("place_bid"),
-            {"bidder_name": "Collector", "amount": "50000"},
+            {
+                "bidder_name": "Collector",
+                "email": "collector@example.com",
+                "amount": "50000",
+            },
         )
 
         self.assertEqual(response.status_code, 403)
@@ -97,7 +121,11 @@ class LiveAuctionTests(TestCase):
 
         response = self.client.post(
             reverse("place_bid"),
-            {"bidder_name": "Collector", "amount": "50000"},
+            {
+                "bidder_name": "Collector",
+                "email": "collector@example.com",
+                "amount": "50000",
+            },
         )
 
         self.assertEqual(response.status_code, 409)
@@ -107,7 +135,11 @@ class LiveAuctionTests(TestCase):
     def test_ended_auction_announces_winner_in_their_slot(self):
         bid_response = self.client.post(
             reverse("place_bid"),
-            {"bidder_name": "Winner", "amount": "50000"},
+            {
+                "bidder_name": "Winner",
+                "email": "winner@example.com",
+                "amount": "50000",
+            },
         )
         self.assertEqual(bid_response.status_code, 201)
         self.event.ends_at = timezone.now() - timedelta(seconds=1)
@@ -119,6 +151,81 @@ class LiveAuctionTests(TestCase):
         self.assertContains(page, "Congratulations! You won this lot.")
         self.assertEqual(status["winner"], "Winner")
         self.assertEqual(status["state"], "ended")
+
+    def test_live_page_renders_numbered_bidder_seats_and_bid_choices(self):
+        response = self.client.get(reverse("live_auction"))
+
+        self.assertContains(response, 'aria-label="Seat 1: available"')
+        self.assertContains(response, 'aria-label="Seat 35: available"')
+        self.assertContains(response, 'name="email"')
+        self.assertContains(response, 'data-bid-choices')
+        self.assertContains(response, "Going for")
+
+    def test_bidder_email_is_saved_and_not_public_in_status(self):
+        response = self.client.post(
+            reverse("place_bid"),
+            {
+                "bidder_name": "Private Collector",
+                "email": "Private@example.com",
+                "amount": "50000",
+            },
+        )
+
+        self.assertEqual(response.status_code, 201)
+        participant = self.event.participants.get()
+        self.assertEqual(participant.email, "private@example.com")
+        self.assertNotIn(
+            "email",
+            self.client.get(reverse("auction_status")).json()["participants"][0],
+        )
+
+    def test_rejects_missing_or_invalid_email(self):
+        for email in ("", "not-an-email"):
+            with self.subTest(email=email):
+                response = self.client.post(
+                    reverse("place_bid"),
+                    {
+                        "bidder_name": "Collector",
+                        "email": email,
+                        "amount": "50000",
+                    },
+                )
+
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.event.participants.count(), 0)
+
+    def test_same_bidder_email_keeps_one_seat(self):
+        bid_data = {
+            "bidder_name": "Collector",
+            "email": "collector@example.com",
+            "amount": "50000",
+        }
+        first = self.client.post(reverse("place_bid"), bid_data)
+        bid_data["amount"] = "51500"
+        second = self.client.post(reverse("place_bid"), bid_data)
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(self.event.participants.count(), 1)
+
+    def test_django_admin_is_staff_only_and_exposes_lot_settings(self):
+        from django.contrib.auth import get_user_model
+
+        admin_url = reverse("admin:auction_auctionevent_change", args=[self.event.pk])
+        self.assertEqual(self.client.get(admin_url).status_code, 302)
+
+        admin_user = get_user_model().objects.create_superuser(
+            username="auction-admin",
+            email="admin@example.com",
+            password="secure-test-password",
+        )
+        self.client.force_login(admin_user)
+        response = self.client.get(admin_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "artwork_image_url")
+        self.assertContains(response, "minimum_increment")
+        self.assertContains(response, "starts_at")
 
     def test_artwork_video_is_rendered_when_configured(self):
         self.event.video_url = "https://media.example.com/artwork-tour.mp4"
