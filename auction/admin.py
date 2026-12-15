@@ -3,7 +3,13 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import path, reverse
 from django.utils.html import format_html
 
-from .models import AuctionBid, AuctionBidder, AuctionEvent
+from .models import (
+    AuctionBid,
+    AuctionBidder,
+    AuctionEvent,
+    HeritageArtwork,
+    HeritageArtworkImage,
+)
 from .views import build_live_auction_context
 
 
@@ -15,6 +21,75 @@ class AuctionBidderInline(admin.TabularInline):
     readonly_fields = fields
     ordering = ("slot_number",)
     show_change_link = True
+
+
+class HeritageArtworkImageInline(admin.TabularInline):
+    model = HeritageArtworkImage
+    extra = 1
+    fields = ("image_url", "caption", "sort_order")
+
+
+@admin.register(HeritageArtwork)
+class HeritageArtworkAdmin(admin.ModelAdmin):
+    list_display = (
+        "title",
+        "category",
+        "certification_status",
+        "certifying_agency",
+        "auction_event",
+    )
+    list_filter = ("certification_status", "category")
+    search_fields = ("title", "category", "culture_or_region", "certifying_agency")
+    prepopulated_fields = {"slug": ("title",)}
+    readonly_fields = ("created_at", "updated_at")
+    inlines = (HeritageArtworkImageInline,)
+    fieldsets = (
+        (
+            "Artwork",
+            {
+                "fields": (
+                    "title",
+                    "slug",
+                    "category",
+                    "description",
+                    "image_url",
+                    "period",
+                    "culture_or_region",
+                    "materials",
+                )
+            },
+        ),
+        (
+            "Family history and provenance",
+            {"fields": ("provenance_statement",)},
+        ),
+        (
+            "Valuation and auction",
+            {
+                "fields": (
+                    "estimate_low",
+                    "estimate_high",
+                    "auction_event",
+                )
+            },
+        ),
+        (
+            "Certification review",
+            {
+                "fields": (
+                    "certification_status",
+                    "certifying_agency",
+                    "certification_reference",
+                    "certification_date",
+                ),
+                "description": (
+                    "Only certified works appear publicly. Enter the agency and "
+                    "certification date before marking a work certified."
+                ),
+            },
+        ),
+        ("Record", {"fields": ("created_at", "updated_at")}),
+    )
 
 
 @admin.register(AuctionEvent)

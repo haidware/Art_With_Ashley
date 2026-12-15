@@ -4,13 +4,13 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Q
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import AuctionBid, AuctionEvent
+from .models import AuctionBid, AuctionEvent, HeritageArtwork
 
 
 ARTWORKS = [
@@ -101,7 +101,7 @@ PAGE_CONTENT = {
         "eyebrow": "OUR STORY",
         "title": "Art With Ashley",
         "subtitle": "Art. Culture. Legacy.",
-        "description": "We connect people with art that moves them. Rooted in a love of culture and a belief in the power of collecting, AWA makes the art world more welcoming and more connected.",
+        "description": "Ashley works with families to source traditional artworks and treasured objects carried across generations. Before a work is selected for auction, independent specialist agencies help review its provenance, condition, valuation and certification.",
         "image": "/static/images/private-gallery.jpg",
         "button": "Meet Art With Ashley",
         "section_title": "A world brought together by art",
@@ -141,10 +141,13 @@ PAGE_CONTENT = {
 
 
 def home(request):
+    artworks = HeritageArtwork.objects.filter(
+        certification_status=HeritageArtwork.CertificationStatus.CERTIFIED
+    ).select_related("auction_event")
     return render(
         request,
         "auction/home.html",
-        {"artworks": ARTWORKS, "live_event": get_live_event_context()},
+        {"artworks": artworks, "live_event": get_live_event_context()},
     )
 
 
@@ -558,7 +561,37 @@ def about(request):
 
 
 def collections(request):
-    return landing_page(request, "collections")
+    query = request.GET.get("q", "").strip()
+    artworks = HeritageArtwork.objects.filter(
+        certification_status=HeritageArtwork.CertificationStatus.CERTIFIED
+    ).select_related("auction_event")
+    if query:
+        artworks = artworks.filter(
+            Q(title__icontains=query)
+            | Q(category__icontains=query)
+            | Q(culture_or_region__icontains=query)
+            | Q(materials__icontains=query)
+        )
+    return render(
+        request,
+        "auction/heritage_collection.html",
+        {"artworks": artworks, "query": query},
+    )
+
+
+@require_GET
+def artwork_detail(request, slug):
+    artwork = get_object_or_404(
+        HeritageArtwork.objects.filter(
+            certification_status=HeritageArtwork.CertificationStatus.CERTIFIED
+        ).select_related("auction_event").prefetch_related("gallery_images"),
+        slug=slug,
+    )
+    return render(
+        request,
+        "auction/heritage_artwork_detail.html",
+        {"artwork": artwork},
+    )
 
 
 def calendar(request):

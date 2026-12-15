@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Heritage Collection | Art With Ashley{% endblock %}
+{% block content %}
+<section class="heritage-intro">
+  <p class="eyebrow">CULTURE, CRAFT &amp; FAMILY LEGACY</p>
+  <h1>The Heritage Collection</h1>
+  <p>Discover artworks and treasured objects entrusted to us by families across generations. Each public listing has been reviewed by our team and certified by a qualified specialist agency.</p>
+</section>
+<section class="upcoming-section landing-listings heritage-listings">
+  <div class="section-heading">
+    <div><h2>Certified selections</h2><p>Browse works approved for presentation by Art With Ashley</p></div>
+    <form class="search-form" method="get" action="{% url 'collections' %}">
+      <label class="sr-only" for="heritage-search">Search certified artworks</label>
+      <input id="heritage-search" name="q" value="{{ query }}" placeholder="Search title, culture or material">
+      <button class="dark-button" type="submit">Search</button>
+    </form>
+  </div>
+  {% if artworks %}
+  <div class="auction-grid">
+    {% for artwork in artworks %}
+    {% include "auction/_heritage_artwork_card.html" %}
+    {% endfor %}
+  </div>
+  {% elif query %}
+  <p class="empty-state">No certified works matched “{{ query }}”. Try another search.</p>
+  {% else %}
+  <p class="empty-state">There are no certified works listed yet. Our team is carefully reviewing submissions and will publish them here after certification is complete.</p>
+  {% endif %}
+</section>
+{% endblock %}

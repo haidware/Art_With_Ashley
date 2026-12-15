@@ -6,7 +6,7 @@
     <p class="eyebrow">THE GLOBAL DIGITAL ART AUCTION HOUSE</p>
     <h1>Art With Ashley</h1>
     <p class="hero-subtitle">Discover Art. Own History. Bid Without Borders.</p>
-    <p class="hero-description">Exceptional art. Prestigious auctions.<br>A global marketplace for collectors and investors.</p>
+    <p class="hero-description">Ashley sources family-held art and ancestral objects, with specialist agency reviews before works are selected for auction.</p>
     <div class="hero-actions"><a class="gold-button" href="{% url 'explore' %}">Explore Art <span>→</span></a><a class="video-button" href="{% url 'about' %}"><span class="play-icon">▶</span> Watch Our Story</a></div>
   </div>
   <aside class="live-card">
@@ -38,17 +38,18 @@
 
 <section class="upcoming-section">
   <div class="section-heading">
-    <div><h2>Upcoming Auctions</h2><p>Don't miss our extraordinary collections</p></div>
-    <a class="dark-button" href="{% url 'auctions' %}">View All Auctions <span>→</span></a>
+    <div><h2>Certified Heritage Artworks</h2><p>Family histories and cultural treasures, reviewed with care</p></div>
+    <a class="dark-button" href="{% url 'collections' %}">View Collection <span>→</span></a>
   </div>
+  {% if artworks %}
   <div class="auction-grid">
     {% for artwork in artworks %}
-    <article class="auction-card">
-      <a href="{% url 'auctions' %}" class="auction-image"><img src="{{ artwork.image }}" alt="{{ artwork.title }}" loading="lazy"><span class="image-badge">{{ artwork.category }}</span></a>
-      <div class="auction-info"><p class="auction-date">{{ artwork.date }}<small>{{ artwork.time }}</small></p><h3>{{ artwork.title }}</h3><p class="estimate-label">Estimate:</p><p class="estimate">{{ artwork.estimate }}</p><a class="gold-button details-button" href="{% url 'auctions' %}">View Details <span>→</span></a></div>
-    </article>
+    {% include "auction/_heritage_artwork_card.html" %}
     {% endfor %}
   </div>
+  {% else %}
+  <p class="empty-state">Our specialists are reviewing heritage works for this collection. Only pieces approved by our team and certified by a qualified agency will be featured here.</p>
+  {% endif %}
 </section>
 
 <section class="service-cards" aria-label="Discover more from AWA">

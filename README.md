@@ -13,6 +13,14 @@ py manage.py runserver
 
 Open `http://127.0.0.1:8000/`. The navigation includes the home page, auctions, art discovery, marketplace, seller information, about, collections, auction calendar, and private sales. The supplied reference image's artwork and auction scenes are included as local image crops in `static/images/`.
 
+## Heritage collection
+
+Staff manage family-held artworks and cultural objects in Django Admin under **Heritage artworks**. Add the primary image and any gallery-image URLs, description, family provenance, cultural or regional details, materials, and estimate. Records start **Under review** and do not appear on the public homepage or collection until staff approve them as **Certified for sale**.
+
+Before approving a record, staff must enter the certifying agency and certification date. Public detail pages display the agency, date, optional certificate reference, provenance statement, and image gallery. A certified record can optionally be linked to an auction event; its detail page then links to that live auction. The public listing is an administrative publishing workflow and does not itself verify ownership, provenance, authenticity, or legal eligibility—those checks must be completed with qualified specialists before approval.
+
+Artwork and gallery images currently use publicly reachable URLs; persistent media storage is not configured for uploads.
+
 ## Live auction
 
 Open `/live-auction/` to view the current or next scheduled auction. The page follows the 35-seat reference layout, shows artwork details and bid history, and refreshes the live price and leading seat every two seconds. Bidders select an available numbered seat, enter a display name and contact email, then choose a suggested amount or enter a higher custom amount. A bidder keeps the same seat for later bids; the leading seat turns green, and the winner is announced when bidding closes.

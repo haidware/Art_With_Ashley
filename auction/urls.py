@@ -14,6 +14,7 @@ urlpatterns = [
     path("sell/", views.sell, name="sell"),
     path("about/", views.about, name="about"),
     path("collections/", views.collections, name="collections"),
+    path("collections/<slug:slug>/", views.artwork_detail, name="artwork_detail"),
     path("calendar/", views.calendar, name="calendar"),
     path("private-sales/", views.private_sales, name="private_sales"),
 ]

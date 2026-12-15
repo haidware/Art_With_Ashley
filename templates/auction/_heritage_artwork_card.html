@@ -1,0 +1,17 @@
+<article class="auction-card heritage-artwork-card">
+  <a href="{% url 'artwork_detail' artwork.slug %}" class="auction-image">
+    <img src="{{ artwork.image_url }}" alt="{{ artwork.title }}" loading="lazy">
+    <span class="image-badge">{{ artwork.category }}</span>
+  </a>
+  <div class="auction-info">
+    {% if artwork.auction_event %}
+    <p class="auction-date">{{ artwork.auction_event.starts_at|date:"M j, Y" }}<small>{{ artwork.auction_event.starts_at|date:"g:i A T" }}</small></p>
+    {% else %}
+    <p class="auction-date heritage-certified-label">Certified selection</p>
+    {% endif %}
+    <h3>{{ artwork.title }}</h3>
+    <p class="estimate-label">Estimate:</p>
+    <p class="estimate">{% if artwork.estimate_display %}{{ artwork.estimate_display }}{% else %}Available on request{% endif %}</p>
+    <a class="gold-button details-button" href="{% url 'artwork_detail' artwork.slug %}">View Details <span>→</span></a>
+  </div>
+</article>

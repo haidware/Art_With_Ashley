@@ -1,6 +1,98 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
+
+
+class HeritageArtwork(models.Model):
+    class CertificationStatus(models.TextChoices):
+        UNDER_REVIEW = "under_review", "Under review"
+        VERIFIED = "verified", "Verified"
+        CERTIFIED = "certified", "Certified for sale"
+        NOT_APPROVED = "not_approved", "Not approved"
+
+    title = models.CharField(max_length=180)
+    slug = models.SlugField(unique=True)
+    category = models.CharField(max_length=80)
+    description = models.TextField()
+    image_url = models.URLField(help_text="Publicly reachable image URL.")
+    period = models.CharField(max_length=120, blank=True)
+    culture_or_region = models.CharField(max_length=160, blank=True)
+    materials = models.CharField(max_length=180, blank=True)
+    provenance_statement = models.TextField(
+        blank=True,
+        help_text="Public summary of the documented ownership and family history.",
+    )
+    estimate_low = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    estimate_high = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    certification_status = models.CharField(
+        max_length=20,
+        choices=CertificationStatus.choices,
+        default=CertificationStatus.UNDER_REVIEW,
+    )
+    certifying_agency = models.CharField(max_length=180, blank=True)
+    certification_reference = models.CharField(max_length=120, blank=True)
+    certification_date = models.DateField(null=True, blank=True)
+    auction_event = models.OneToOneField(
+        "AuctionEvent",
+        on_delete=models.SET_NULL,
+        related_name="heritage_artwork",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["title"]
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        super().clean()
+        if self.estimate_low is not None and self.estimate_high is not None:
+            if self.estimate_high < self.estimate_low:
+                raise ValidationError(
+                    {"estimate_high": "The high estimate must be at least the low estimate."}
+                )
+        if self.certification_status == self.CertificationStatus.CERTIFIED:
+            missing = {}
+            if not self.certifying_agency.strip():
+                missing["certifying_agency"] = (
+                    "Enter the certifying agency before approving this artwork."
+                )
+            if self.certification_date is None:
+                missing["certification_date"] = (
+                    "Enter the certification date before approving this artwork."
+                )
+            if missing:
+                raise ValidationError(missing)
+
+    @property
+    def estimate_display(self):
+        if self.estimate_low is None or self.estimate_high is None:
+            return ""
+        return f"${self.estimate_low:,.0f} – ${self.estimate_high:,.0f}"
+
+
+class HeritageArtworkImage(models.Model):
+    artwork = models.ForeignKey(
+        HeritageArtwork, on_delete=models.CASCADE, related_name="gallery_images"
+    )
+    image_url = models.URLField(help_text="Publicly reachable image URL.")
+    caption = models.CharField(max_length=180, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return self.caption or f"Image of {self.artwork}"
 
 
 class AuctionEvent(models.Model):

@@ -1,11 +1,17 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import AuctionBid, AuctionEvent
+from .models import (
+    AuctionBid,
+    AuctionEvent,
+    HeritageArtwork,
+    HeritageArtworkImage,
+)
 
 
 class LiveAuctionTests(TestCase):
@@ -407,3 +413,109 @@ class LiveAuctionTests(TestCase):
         self.assertContains(live_response, "Test Live Artwork")
         self.assertContains(home_response, reverse("live_auction"))
         self.assertContains(auctions_response, "HAPPENING NOW")
+
+
+class HeritageCollectionTests(TestCase):
+    def setUp(self):
+        self.pending_artwork = HeritageArtwork.objects.create(
+            title="Family Heirloom",
+            slug="family-heirloom",
+            category="Sculpture",
+            description="A carved heirloom held by one family for generations.",
+            image_url="https://images.example.com/heirloom.jpg",
+        )
+        self.certified_artwork = HeritageArtwork.objects.create(
+            title="Ceremonial Bronze Figure",
+            slug="ceremonial-bronze-figure",
+            category="Sculpture",
+            description="A detailed bronze figure with a documented family history.",
+            image_url="https://images.example.com/bronze-main.jpg",
+            period="Early 20th century",
+            culture_or_region="West Africa",
+            materials="Bronze",
+            provenance_statement="Inherited within the family across four generations.",
+            estimate_low=Decimal("15000"),
+            estimate_high=Decimal("35000"),
+            certification_status=HeritageArtwork.CertificationStatus.CERTIFIED,
+            certifying_agency="Independent Heritage Institute",
+            certification_reference="IHI-2042",
+            certification_date=timezone.localdate(),
+        )
+        HeritageArtworkImage.objects.create(
+            artwork=self.certified_artwork,
+            image_url="https://images.example.com/bronze-detail.jpg",
+            caption="Detail view",
+            sort_order=1,
+        )
+
+    def test_only_certified_artworks_are_listed_on_home_and_collection(self):
+        home = self.client.get(reverse("home"))
+        collection = self.client.get(reverse("collections"))
+
+        self.assertContains(home, "Ceremonial Bronze Figure")
+        self.assertNotContains(home, "Family Heirloom")
+        self.assertContains(collection, "Ceremonial Bronze Figure")
+        self.assertNotContains(collection, "Family Heirloom")
+        self.assertContains(
+            collection,
+            reverse("artwork_detail", args=[self.certified_artwork.slug]),
+        )
+
+    def test_detail_shows_artwork_gallery_provenance_and_certification(self):
+        response = self.client.get(
+            reverse("artwork_detail", args=[self.certified_artwork.slug])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.certified_artwork.image_url)
+        self.assertContains(response, "https://images.example.com/bronze-detail.jpg")
+        self.assertContains(response, "Independent Heritage Institute")
+        self.assertContains(response, "IHI-2042")
+        self.assertContains(response, "four generations")
+        self.assertContains(response, "$15,000 – $35,000")
+
+    def test_unapproved_artwork_detail_is_not_public(self):
+        response = self.client.get(
+            reverse("artwork_detail", args=[self.pending_artwork.slug])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_certification_requires_agency_and_date(self):
+        artwork = HeritageArtwork(
+            title="Unreviewed Object",
+            slug="unreviewed-object",
+            category="Artifact",
+            description="A submitted object.",
+            image_url="https://images.example.com/object.jpg",
+            certification_status=HeritageArtwork.CertificationStatus.CERTIFIED,
+        )
+
+        with self.assertRaises(ValidationError) as error:
+            artwork.full_clean()
+
+        self.assertIn("certifying_agency", error.exception.message_dict)
+        self.assertIn("certification_date", error.exception.message_dict)
+
+    def test_staff_can_manage_certification_and_gallery_in_admin(self):
+        from django.contrib.auth import get_user_model
+
+        admin_user = get_user_model().objects.create_superuser(
+            username="heritage-admin",
+            email="heritage-admin@example.com",
+            password="secure-test-password",
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get(
+            reverse(
+                "admin:auction_heritageartwork_change",
+                args=[self.certified_artwork.pk],
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "certifying_agency")
+        self.assertContains(response, "certification_date")
+        self.assertContains(response, "image_url")
+        self.assertContains(response, "Family history and provenance")

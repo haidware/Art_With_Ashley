@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ artwork.title }} | Heritage Collection | Art With Ashley{% endblock %}
+{% block content %}
+<section class="heritage-detail">
+  <a class="heritage-back-link" href="{% url 'collections' %}">← Back to the Heritage Collection</a>
+  <section class="heritage-detail-grid">
+    <div class="heritage-gallery">
+      <figure class="heritage-main-image">
+        <img src="{{ artwork.image_url }}" alt="{{ artwork.title }}">
+      </figure>
+      {% if artwork.gallery_images.all %}
+      <div class="heritage-gallery-thumbnails">
+        {% for image in artwork.gallery_images.all %}
+        <figure>
+          <img src="{{ image.image_url }}" alt="{% if image.caption %}{{ image.caption }}{% else %}{{ artwork.title }} — detail {{ forloop.counter }}{% endif %}" loading="lazy">
+          {% if image.caption %}<figcaption>{{ image.caption }}</figcaption>{% endif %}
+        </figure>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <article class="heritage-detail-copy">
+      <p class="eyebrow">{{ artwork.category }}{% if artwork.period %} · {{ artwork.period }}{% endif %}</p>
+      <h1>{{ artwork.title }}</h1>
+      <p class="heritage-place">{% if artwork.culture_or_region %}{{ artwork.culture_or_region }}{% endif %}{% if artwork.materials %}{% if artwork.culture_or_region %} · {% endif %}{{ artwork.materials }}{% endif %}</p>
+      <div class="certification-panel">
+        <span class="certification-check" aria-hidden="true">✓</span>
+        <div>
+          <strong>AWA-approved selection · independently certified</strong>
+          <p>Reviewed by Art With Ashley and certified by {{ artwork.certifying_agency }}{% if artwork.certification_date %} on {{ artwork.certification_date|date:"F j, Y" }}{% endif %}.</p>
+          {% if artwork.certification_reference %}<small>Certificate reference: {{ artwork.certification_reference }}</small>{% endif %}
+        </div>
+      </div>
+      <h2>About this work</h2>
+      <div class="heritage-description">{{ artwork.description|linebreaks }}</div>
+      {% if artwork.provenance_statement %}
+      <h2>Provenance &amp; family history</h2>
+      <div class="heritage-description">{{ artwork.provenance_statement|linebreaks }}</div>
+      {% endif %}
+      <dl class="heritage-facts">
+        {% if artwork.period %}<div><dt>Period</dt><dd>{{ artwork.period }}</dd></div>{% endif %}
+        {% if artwork.culture_or_region %}<div><dt>Culture / region</dt><dd>{{ artwork.culture_or_region }}</dd></div>{% endif %}
+        {% if artwork.materials %}<div><dt>Materials</dt><dd>{{ artwork.materials }}</dd></div>{% endif %}
+        {% if artwork.estimate_display %}<div><dt>Estimate</dt><dd>{{ artwork.estimate_display }}</dd></div>{% endif %}
+      </dl>
+      {% if artwork.auction_event %}
+      <a class="gold-button heritage-auction-link" href="{% url 'live_auction' %}?event={{ artwork.auction_event.slug }}">View auction details <span>→</span></a>
+      {% endif %}
+    </article>
+  </section>
+</section>
+{% endblock %}

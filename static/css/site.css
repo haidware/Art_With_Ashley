@@ -364,3 +364,45 @@ h1, h2, h3, p { margin-top: 0; }
   .bidder-slot { padding: 10px; }
   .slot-status { font-size: 8px; }
 }
+
+.heritage-intro { padding: 46px 7% 42px; color: #fffaf2; background: linear-gradient(110deg,#17130d,#352714); }
+.heritage-intro .eyebrow { margin-bottom: 10px; }
+.heritage-intro h1 { margin: 0 0 12px; font: 700 clamp(34px,5vw,54px)/1.1 Georgia,serif; }
+.heritage-intro > p:last-child { max-width: 760px; margin: 0; color: #e9dfcf; font-size: 16px; line-height: 1.65; }
+.heritage-listings { min-height: 300px; }
+.heritage-certified-label { color: #225d3b; }
+.heritage-artwork-card .auction-info h3 { margin-bottom: 12px; }
+.heritage-detail { max-width: 1180px; margin: 0 auto; padding: 30px 28px 56px; }
+.heritage-back-link { display: inline-block; margin-bottom: 20px; color: #72521e; font-size: 14px; font-weight: 700; }
+.heritage-detail-grid { display: grid; grid-template-columns: minmax(0,1.05fr) minmax(320px,.95fr); gap: 34px; align-items: start; }
+.heritage-gallery, .heritage-detail-copy { min-width: 0; }
+.heritage-main-image { height: min(65vw,620px); min-height: 340px; margin: 0; overflow: hidden; border-radius: 9px; background: #e8dfd0; }
+.heritage-main-image img, .heritage-gallery-thumbnails img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.heritage-gallery-thumbnails { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin-top: 10px; }
+.heritage-gallery-thumbnails figure { min-width: 0; height: 110px; margin: 0; overflow: hidden; border-radius: 6px; background: #e8dfd0; }
+.heritage-gallery-thumbnails figcaption { display: none; }
+.heritage-detail-copy { padding: 12px 0; }
+.heritage-detail-copy > .eyebrow { margin-bottom: 8px; color: #896322; }
+.heritage-detail-copy h1 { margin: 0 0 8px; font: 700 clamp(32px,4vw,46px)/1.1 Georgia,serif; }
+.heritage-place { margin-bottom: 20px; color: #625a4e; font-size: 15px; }
+.certification-panel { display: flex; gap: 12px; margin: 0 0 24px; padding: 16px; border: 1px solid #b8d2bb; border-radius: 8px; background: #edf5ed; }
+.certification-check { flex: 0 0 28px; display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; color: #fff; background: #237341; font-weight: 700; }
+.certification-panel strong { color: #174e2d; font-size: 15px; }
+.certification-panel p { margin: 5px 0 0; color: #3e5544; font-size: 13px; line-height: 1.5; }
+.certification-panel small { display: block; margin-top: 5px; color: #526455; font-size: 12px; }
+.heritage-detail-copy h2 { margin: 22px 0 8px; font: 700 20px/1.25 Georgia,serif; }
+.heritage-description { color: #514a3f; font-size: 15px; line-height: 1.65; }
+.heritage-description p:last-child { margin-bottom: 0; }
+.heritage-facts { display: grid; gap: 0; margin: 20px 0; border-top: 1px solid #e3d7c6; }
+.heritage-facts > div { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid #e3d7c6; }
+.heritage-facts dt { color: #625a4e; font-size: 13px; }
+.heritage-facts dd { margin: 0; text-align: right; font-size: 13px; font-weight: 700; }
+.heritage-auction-link { margin-top: 8px; }
+@media (max-width: 760px) {
+  .heritage-detail { padding: 24px 5% 38px; }
+  .heritage-detail-grid { grid-template-columns: 1fr; gap: 18px; }
+  .heritage-main-image { height: 72vw; min-height: 270px; max-height: 520px; }
+  .heritage-gallery-thumbnails figure { height: 90px; }
+  .heritage-detail-copy { padding-top: 4px; }
+  .heritage-intro { padding: 34px 5%; }
+}
